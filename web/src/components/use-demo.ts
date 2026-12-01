@@ -39,6 +39,8 @@ export type FeedItem =
   | { kind: "arbitrage"; key: string; block: bigint; pair: PairName; profit: bigint; hash: Hex };
 
 const REFRESH_MS = 1_000;
+/** The largest eth_getLogs range public Unichain RPCs accept. */
+const LOG_RANGE = 1_000n;
 
 export function poolId(key: PoolKey): Hex {
   return keccak256(
@@ -163,14 +165,27 @@ function useFeed(
     refetchInterval: REFRESH_MS,
     queryFn: async (): Promise<FeedItem[]> => {
       if (!client || !keys || !pairIds || questionId === undefined) return [];
-      const created = await client.getContractEvents({
-        address: deployment.factory,
-        abi: sumoDemoFactoryAbi,
-        eventName: "QuestionCreated",
-        args: { id: questionId },
-        fromBlock: BigInt(deployment.startBlock),
-      });
-      const fromBlock = created[0]?.blockNumber ?? BigInt(deployment.startBlock);
+      const latest = await client.getBlockNumber();
+      const startBlock = BigInt(deployment.startBlock);
+
+      // Public RPCs cap eth_getLogs at 1,000 blocks. Find the question's
+      // creation walking back from the latest block, then read in windows.
+      let fromBlock = startBlock;
+      for (let to = latest; to >= startBlock; to -= LOG_RANGE) {
+        const from = to - LOG_RANGE + 1n > startBlock ? to - LOG_RANGE + 1n : startBlock;
+        const created = await client.getContractEvents({
+          address: deployment.factory,
+          abi: sumoDemoFactoryAbi,
+          eventName: "QuestionCreated",
+          args: { id: questionId },
+          fromBlock: from,
+          toBlock: to,
+        });
+        if (created[0]) {
+          fromBlock = created[0].blockNumber;
+          break;
+        }
+      }
 
       const pools = new Map<string, { pair: PairName; side: "YES" | "NO"; outcomeIsToken0: boolean }>();
       for (const pair of ["sumo", "plain"] as const) {
@@ -184,22 +199,31 @@ function useFeed(
         }
       }
 
-      const [swaps, arbitrages] = await Promise.all([
-        client.getContractEvents({
-          address: deployment.poolManager,
-          abi: poolManagerAbi,
-          eventName: "Swap",
-          args: { id: [...pools.keys()] as Hex[], sender: deployment.router },
-          fromBlock,
-        }),
-        client.getContractEvents({
-          address: deployment.arbitrageur,
-          abi: demoArbitrageurAbi,
-          eventName: "Arbitraged",
-          args: { pairId: [pairIds.sumo, pairIds.plain] },
-          fromBlock,
-        }),
-      ]);
+      const swaps = [];
+      const arbitrages = [];
+      for (let from = fromBlock; from <= latest; from += LOG_RANGE) {
+        const to = from + LOG_RANGE - 1n < latest ? from + LOG_RANGE - 1n : latest;
+        const [swapWindow, arbitrageWindow] = await Promise.all([
+          client.getContractEvents({
+            address: deployment.poolManager,
+            abi: poolManagerAbi,
+            eventName: "Swap",
+            args: { id: [...pools.keys()] as Hex[], sender: deployment.router },
+            fromBlock: from,
+            toBlock: to,
+          }),
+          client.getContractEvents({
+            address: deployment.arbitrageur,
+            abi: demoArbitrageurAbi,
+            eventName: "Arbitraged",
+            args: { pairId: [pairIds.sumo, pairIds.plain] },
+            fromBlock: from,
+            toBlock: to,
+          }),
+        ]);
+        swaps.push(...swapWindow);
+        arbitrages.push(...arbitrageWindow);
+      }
 
       const items: FeedItem[] = [];
       for (const log of swaps) {

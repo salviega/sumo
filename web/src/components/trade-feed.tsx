@@ -1,3 +1,4 @@
+import { explorerTxUrl } from "@/lib/chain";
 import { formatUsdc, shortHash } from "@/lib/format";
 
 import type { FeedItem } from "./use-demo";
@@ -31,7 +32,19 @@ export function TradeFeed({ items }: { items: FeedItem[] }) {
                   Arbitrage took {formatUsdc(item.profit)} from {PAIR_LABEL[item.pair].toLowerCase()} LPs
                 </span>
               )}
-              <span className="font-mono text-xs text-soft">{shortHash(item.hash)}</span>
+              {explorerTxUrl ? (
+                <a
+                  href={explorerTxUrl(item.hash)}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="font-mono text-xs text-soft underline underline-offset-2"
+                  aria-label={`View transaction ${item.hash} on the explorer`}
+                >
+                  {shortHash(item.hash)}
+                </a>
+              ) : (
+                <span className="font-mono text-xs text-soft">{shortHash(item.hash)}</span>
+              )}
             </li>
           ))}
         </ol>

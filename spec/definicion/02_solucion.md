@@ -2,55 +2,42 @@
 
 > **Alcance de este documento:** qué es el proyecto y qué obtiene cada actor. **No define pantallas ni stack.**
 > **Depende de:** [01 — Contexto y Problema](./01_contexto-y-problema.md)
->
-> <!-- Este documento responde la pregunta con la que cerró el 01. Sigue sin
->      bajar a pantallas o tecnología — eso es el 04 y el 05. Aquí solo se
->      responde "qué es" y "qué gana cada quien", en el nivel al que se lo
->      explicarías a alguien en el ascensor. -->
 
 ---
 
 ## Qué es
 
-<!-- Una frase que define el proyecto y nombra a los actores (el "elevator
-     pitch"). Un párrafo con lo que hace cada actor y, si existe, contra qué
-     alternativa real compite (la del 01: la hoja de cálculo, el proceso
-     manual, etc.). -->
+**SUMO es un hook de Uniswap v4 que hace que los pools YES y NO de un mercado de predicción funcionen como un par que siempre suma 1, para que los LPs no pierdan en ambos pools a la vez, se queden con el valor del rebalanceo y cobren fees según el riesgo, mientras los traders operan como siempre.**
 
-_Una frase que define el proyecto y nombra a los actores._
-
-_Un párrafo con lo que hace cada uno, y contra qué alternativa existente
-compite._
+Hay tres actores. El **LP** deposita colateral una sola vez en SUMO y el hook administra su liquidez en los dos pools. El **trader** compra y vende YES o NO en Uniswap como en cualquier pool, sin cambiar nada de su flujo. El **creador del mercado** (o quien despliega el pool) conecta un mercado binario existente al hook, sin importar si viene de Seer, Omen u otro protocolo con split/merge. SUMO compite contra lo que existe hoy: dos pools independientes con fee fija, LPs que rebalancean a mano o se retiran, y bots externos que se quedan con el arbitraje entre YES y NO.
 
 ## Cómo funciona
 
-<!-- Una subsección por actor (o, si solo hay un tipo de usuario, por paso
-     del flujo principal). Cada una: qué abre, qué ve, qué decide. Concreto,
-     no una lista de features. -->
+### Para el LP
 
-### Para el _actor 1_
+Abre la interfaz de SUMO (o llama al contrato) y deposita USDC en un mercado. No elige rangos ni reparte entre pools: el hook hace el split en YES + NO y distribuye la liquidez. Ve su posición total en USDC, las fees acumuladas y cuánto habría perdido con dos pools normales. Decide solo cuándo entrar y cuándo salir. Al retirar, el hook hace merge de lo que pueda y le devuelve colateral más los tokens sobrantes.
 
-_Qué abre, qué ve, qué decide._
+### Para el trader
 
-### Para el _actor 2_
+Abre su interfaz habitual (Uniswap, un agregador o el frontend del mercado) y hace swap de USDC por YES o por NO. Ve un precio coherente: si YES está a 0.70, NO está a 0.30 en el otro pool, sin brecha que arbitrar. Decide cuánto comprar o vender. La fee que paga sube a medida que se acerca la resolución, y lo ve en la cotización antes de firmar.
 
-_Qué abre, qué ve, qué decide._
+### Para el creador del mercado
+
+Crea los pools YES/USDC y NO/USDC con el hook SUMO, indicando el contrato del mercado (para split/merge) y la fecha de resolución. Ve el par registrado y la curva de fees. Decide los parámetros iniciales: fee base, fee máxima y desde cuándo empieza a subir.
 
 ## Qué resuelve
 
-<!-- Enlaza cada punto de vuelta al problema del 01 — cada capacidad nueva
-     cierra un hueco concreto que ya nombraste ahí. Si una capacidad no
-     resuelve nada del 01, probablemente sobra en esta versión. -->
-
-- **_Capacidad 1_:** _qué problema del 01 cierra._
-- **_Capacidad 2_:** _qué problema del 01 cierra._
+- **Rebalanceo de YES y NO como par:** después de cada swap en un pool, el hook mueve el precio del otro pool a 1 − p. Cierra el problema 1 (el LP pierde en los dos pools a la vez), porque la liquidez ya no queda expuesta a dos precios desalineados.
+- **Inventario con split/merge dentro del hook:** el hook ajusta el inventario del LP creando o canjeando pares YES + NO contra colateral. Cierra el problema 2 (el valor del rebalanceo se lo llevan terceros), porque la corrección pasa en el mismo swap y no queda brecha para bots externos.
+- **Fees dinámicas según el tiempo a la resolución:** la fee sube a medida que se acerca la fecha de resolución. Cierra el problema 3 (las fees no reflejan el riesgo), porque el LP cobra más justo cuando la selección adversa es mayor.
+- **Depósito único en colateral:** el LP pone USDC y el hook maneja todo lo demás. Ataca la consecuencia del 01 (los LPs no entran y los pools quedan delgados), porque quita el trabajo manual de rebalancear.
 
 ## Alcance inicial
 
-<!-- Hasta dónde llega la PRIMERA versión: territorio, dispositivo, contexto
-     de uso, volumen. Es la frontera entre "lo que se construye ahora" y "lo
-     que va al roadmap" (08) — sé explícito, porque el 04 y el 07 van a
-     asumir esta frontera. -->
-
-_Hasta dónde llega la primera versión: territorio, dispositivo, contexto de
-uso._
+- **Mercados:** solo binarios (YES/NO) con colateral único (USDC o un stablecoin de prueba) y contrato que exponga split/merge. Nada de mercados escalares ni de múltiples resultados.
+- **Red:** testnet (Unichain Sepolia) y tests locales en Foundry. Sin mainnet ni auditoría.
+- **Liquidez:** el hook es dueño de toda la liquidez de los dos pools. Un solo tipo de posición LP, con rango completo; sin rangos concentrados elegidos por el usuario.
+- **Fees:** una curva de tiempo simple con parámetros fijos por mercado. Sin oráculos de volatilidad ni fees por tamaño de trade.
+- **Resolución:** al resolverse el mercado el pool se cierra a nuevos swaps y los LPs retiran. El canje final de tokens ganadores pasa en el contrato del mercado, fuera de SUMO.
+- **Interfaz:** una demo web para depositar, hacer swap y comparar contra un LP normal. Sin app móvil ni integraciones con agregadores.
+- **Volumen:** pensado para demo del hackathon (un par de mercados, pocos LPs). No está optimizado en gas.

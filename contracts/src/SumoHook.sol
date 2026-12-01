@@ -19,15 +19,13 @@ import {LPFeeLibrary} from "@uniswap/v4-core/src/libraries/LPFeeLibrary.sol";
 import {StateLibrary} from "@uniswap/v4-core/src/libraries/StateLibrary.sol";
 import {TransientStateLibrary} from "@uniswap/v4-core/src/libraries/TransientStateLibrary.sol";
 import {TickMath} from "@uniswap/v4-core/src/libraries/TickMath.sol";
-import {SqrtPriceMath} from "@uniswap/v4-core/src/libraries/SqrtPriceMath.sol";
-import {FullMath} from "@uniswap/v4-core/src/libraries/FullMath.sol";
-import {FixedPoint128} from "@uniswap/v4-core/src/libraries/FixedPoint128.sol";
 import {LiquidityAmounts} from "@uniswap/v4-periphery/src/libraries/LiquidityAmounts.sol";
 
 import {IBinaryMarket} from "./interfaces/IBinaryMarket.sol";
 import {SumoShare, SumoShareDeployer} from "./SumoShare.sol";
 import {FeeCurve} from "./libraries/FeeCurve.sol";
 import {PriceMath} from "./libraries/PriceMath.sol";
+import {PositionMath} from "./libraries/PositionMath.sol";
 
 /// @title SUMO hook
 /// @notice Makes the YES/USDC and NO/USDC pools of a binary prediction market
@@ -552,23 +550,7 @@ contract SumoHook is BaseHook, IUnlockCallback {
         view
         returns (uint256 usdcAmount, uint256 outcomeAmount)
     {
-        if (liquidity == 0) return (0, 0);
-        PoolId id = key.toId();
-        (uint160 sqrtPriceX96,,,) = poolManager.getSlot0(id);
-        int24 tickLower = TickMath.minUsableTick(TICK_SPACING);
-        int24 tickUpper = TickMath.maxUsableTick(TICK_SPACING);
-        uint256 amount0 =
-            SqrtPriceMath.getAmount0Delta(sqrtPriceX96, TickMath.getSqrtPriceAtTick(tickUpper), liquidity, false);
-        uint256 amount1 =
-            SqrtPriceMath.getAmount1Delta(TickMath.getSqrtPriceAtTick(tickLower), sqrtPriceX96, liquidity, false);
-
-        (, uint256 last0, uint256 last1) =
-            poolManager.getPositionInfo(id, address(this), tickLower, tickUpper, bytes32(0));
-        (uint256 inside0, uint256 inside1) = poolManager.getFeeGrowthInside(id, tickLower, tickUpper);
-        unchecked {
-            amount0 += FullMath.mulDiv(inside0 - last0, liquidity, FixedPoint128.Q128);
-            amount1 += FullMath.mulDiv(inside1 - last1, liquidity, FixedPoint128.Q128);
-        }
+        (uint256 amount0, uint256 amount1) = PositionMath.fullRangeAmounts(poolManager, key, address(this), liquidity);
         (outcomeAmount, usdcAmount) = _outcomeIsToken0(key) ? (amount0, amount1) : (amount1, amount0);
     }
 

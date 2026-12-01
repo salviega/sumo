@@ -10,7 +10,9 @@ Built for the **UHI Hookathon** (Uniswap Hook Incubator, cohort UHI 11).
 **Partner integration: Unichain.** The hook and the live demo run on Unichain
 Sepolia, against Uniswap's canonical v4 PoolManager there.
 
-**Status:** Phase 4, deploy to Unichain Sepolia and Vercel (see the [work plan](./spec/definicion/08_plan-de-trabajo.md)).
+**Live demo:** https://sumo-five-kappa.vercel.app (Unichain Sepolia)
+
+**Status:** Phase 5, submission (see the [work plan](./spec/definicion/08_plan-de-trabajo.md)).
 
 ## How it works
 

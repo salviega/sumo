@@ -36,7 +36,7 @@ Horas en Bogotá (UTC−5).
 | ~~1~~ | ~~Spike del rebalanceo~~ (**compuerta pasada**)                | 0,5  | Mar 1 dic, mañana                      |
 | ~~2~~ | ~~Hook completo + invariantes + piezas de demo~~    | 1    | Mar 1 dic tarde → Mié 2 dic mediodía   |
 | ~~3~~ | ~~Demo completa en local~~ (**compuerta pasada**)   | 0,75 | Mié 2 dic tarde → Mié 2 dic noche      |
-| 4    | Unichain Sepolia + Vercel                           | 0,25 | Jue 3 dic, mañana (hasta las 11:00 am) |
+| ~~4~~ | ~~Unichain Sepolia + Vercel~~                       | 0,25 | Jue 3 dic, mañana (hasta las 11:00 am) |
 | 5    | Entrega: README, video, envío                       | 0,25 | Jue 3 dic, tarde (envío antes de 6 pm) |
 
 ---
@@ -112,7 +112,11 @@ Horas en Bogotá (UTC−5).
 
 ---
 
-## Fase 4 — Unichain Sepolia + Vercel
+## ~~Fase 4 — Unichain Sepolia + Vercel~~
+
+> **Hecha (1 dic), antes de lo planeado.** Contratos en Unichain Sepolia contra el `PoolManager` oficial, verificados en Sourcify (Blockscout limitaba la API sin key). Web en producción: https://sumo-five-kappa.vercel.app. La demo corrió completa desde Vercel con los bots firmando en el servidor (13 trades en 73–85 s) y los mismos números que en Anvil: arbitraje 0 contra 42.76 USDC y LP si YES gana 1,989.00 contra 1,858.19.
+>
+> **Lo que la red real cambió:** el RPC público de Unichain va detrás de un balanceador (nodos desfasados un bloque), limita por IP y no acepta `eth_getLogs` de más de 1,000 bloques; el plan gratis de Alchemy, solo 10. Los bots ahora leen anclados al último bloque confirmado, llevan sus nonces y usan gas fijo; la web lee todo por un RPC dedicado y ubica los trades con búsqueda binaria sobre `swapCount`. Además se agregó la gráfica "LP value if YES resolves, trade by trade".
 
 **Objetivo:** la misma demo de la Fase 3, en la red pública y en una URL.
 

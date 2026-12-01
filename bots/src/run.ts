@@ -18,9 +18,9 @@ import {
   sumoDemoFactoryAbi,
   sumoHookAbi,
   sumoSwapRouterAbi,
-} from "./artifacts.js";
-import { demoScript, type Step } from "./guion.js";
-import { toSqrtPriceX96 } from "./math.js";
+} from "./artifacts";
+import { demoScript, type Step } from "./guion";
+import { toSqrtPriceX96 } from "./math";
 
 /** Anvil's well-known test mnemonic: local only, never funded anywhere real. */
 export const ANVIL_MNEMONIC = "test test test test test test test test test test test junk";

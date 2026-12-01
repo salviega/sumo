@@ -1,8 +1,8 @@
 import type { Address } from "viem";
 
-import { deployments } from "./generated/deployments.js";
+import { deployments } from "./generated/deployments";
 
-export * from "./generated/abis.js";
+export * from "./generated/abis";
 
 export type Deployment = {
   chainId: number;

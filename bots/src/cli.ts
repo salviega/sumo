@@ -2,8 +2,8 @@
 // Start button runs, from a terminal. Defaults to the latest question.
 import { createPublicClient, formatUnits, http } from "viem";
 
-import { getDeployment, sumoDemoFactoryAbi } from "./artifacts.js";
-import { runDemo, type DemoEvent } from "./run.js";
+import { getDeployment, sumoDemoFactoryAbi } from "./artifacts";
+import { runDemo, type DemoEvent } from "./run";
 
 const flag = (name: string) => {
   const index = process.argv.indexOf(`--${name}`);

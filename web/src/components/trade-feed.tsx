@@ -5,13 +5,15 @@ import type { FeedItem } from "./use-demo";
 
 const PAIR_LABEL = { sumo: "SUMO", plain: "Plain" } as const;
 
-export function TradeFeed({ items }: { items: FeedItem[] }) {
+export function TradeFeed({ items, loading }: { items: FeedItem[]; loading: boolean }) {
   return (
     <section aria-labelledby="feed-title" className="flex flex-col gap-3">
       <h2 id="feed-title" className="font-display text-xl font-bold">
         Trades
       </h2>
-      {items.length === 0 ? (
+      {loading ? (
+        <p className="animate-pulse text-soft">Reading trades from the chain…</p>
+      ) : items.length === 0 ? (
         <p className="text-soft">
           No trades yet. When you press Start, each bot trade appears here twice: once on SUMO, once on the plain pools.
         </p>

@@ -193,7 +193,7 @@ function Scoreboard({ questionId, onNewQuestion }: { questionId: bigint; onNewQu
         </dl>
       </details>
 
-      <TradeFeed items={demo.feed} />
+      <TradeFeed items={demo.feed} loading={demo.feedLoading} />
     </div>
   );
 }

@@ -6,11 +6,12 @@ import { usePublicClient, useReadContract, useReadContracts } from "wagmi";
 
 import {
   demoArbitrageurAbi,
+  mockBinaryMarketAbi,
   poolManagerAbi,
   sumoDemoFactoryAbi,
   sumoHookAbi,
 } from "bots/artifacts";
-import { chainId, deployment } from "@/lib/chain";
+import { chainId, deployment, isLocal } from "@/lib/chain";
 
 export type PoolKey = {
   currency0: Address;
@@ -52,6 +53,19 @@ export type HistoryPoint = {
 const REFRESH_MS = 1_000;
 /** The largest eth_getLogs range public Unichain RPCs accept. */
 const LOG_RANGE = 1_000n;
+/** Logs are heavier than reads: refresh the feed less often. */
+const FEED_REFRESH_MS = 3_000;
+/** Blocks behind the head after which a window is treated as final. */
+const FINALITY_MARGIN = 20n;
+
+/** Blocks scanned past the estimated close, for arbitrage right after it. */
+const CLOSE_MARGIN = 300n;
+/** How far before the close the question's creation is looked for. */
+const MAX_SEARCH = 10_000n;
+
+const createdBlockCache = new Map<string, bigint>();
+const closeBlockCache = new Map<string, bigint>();
+const feedWindowCache = new Map<string, FeedItem[]>();
 
 export function poolId(key: PoolKey): Hex {
   return keccak256(
@@ -122,7 +136,7 @@ export function useDemo(questionId: bigint | undefined) {
     query: { enabled: Boolean(market && pairIds), refetchInterval: REFRESH_MS },
   });
 
-  const feed = useFeed(questionId, keys, pairIds);
+  const feed = useFeed(questionId, market, keys, pairIds);
 
   let pairs: Record<PairName, PairView> | undefined;
   if (live.data) {
@@ -153,6 +167,7 @@ export function useDemo(questionId: bigint | undefined) {
     pairs,
     keys,
     feed: feed.data?.items ?? [],
+    feedLoading: feed.isPending,
     history: useHistory(questionId, market, feed.data),
     isLoading: question.isLoading || sumoKeys.isLoading || live.isLoading,
     error: question.error ?? sumoKeys.error ?? live.error,
@@ -167,25 +182,49 @@ function pairId(yes: PoolKey, no: PoolKey): Hex {
 /** Trades by the bots (through the router) and arbitrage on both pairs. */
 function useFeed(
   questionId: bigint | undefined,
+  market: Address | undefined,
   keys: Record<PairName, { yes: PoolKey; no: PoolKey }> | undefined,
   pairIds: Record<PairName, Hex> | undefined,
 ) {
   const client = usePublicClient({ chainId });
   return useQuery({
     queryKey: ["feed", chainId, questionId?.toString()],
-    enabled: Boolean(client && keys && pairIds && questionId !== undefined),
-    refetchInterval: REFRESH_MS,
+    enabled: Boolean(client && market && keys && pairIds && questionId !== undefined),
+    refetchInterval: FEED_REFRESH_MS,
     queryFn: async (): Promise<Feed> => {
       if (!client || !keys || !pairIds || questionId === undefined) return { items: [], createdBlock: undefined };
-      const latest = await client.getBlockNumber();
+      const head = await client.getBlock();
+      const latest = head.number;
       const startBlock = BigInt(deployment.startBlock);
+      const cacheKey = `${chainId}:${questionId}`;
 
-      // Public RPCs cap eth_getLogs at 1,000 blocks. Find the question's
-      // creation walking back from the latest block, then read in windows.
-      let fromBlock = startBlock;
-      let createdBlock: bigint | undefined;
-      for (let to = latest; to >= startBlock; to -= LOG_RANGE) {
-        const from = to - LOG_RANGE + 1n > startBlock ? to - LOG_RANGE + 1n : startBlock;
+      // Trades can only happen before the market closes, and the question is
+      // created minutes before that. Estimate the closing block from the
+      // chain's block time, so the scan never grows with the question's age.
+      let closeBlock = closeBlockCache.get(cacheKey);
+      if (closeBlock === undefined) {
+        const resolutionTime = await client.readContract({
+          address: market!,
+          abi: mockBinaryMarketAbi,
+          functionName: "resolutionTime",
+        });
+        const sample = latest > 1_000n ? latest - 1_000n : 0n;
+        const past = await client.getBlock({ blockNumber: sample });
+        const secondsPerBlock = Number(head.timestamp - past.timestamp) / Number(latest - sample || 1n) || 1;
+        const behind = BigInt(Math.max(0, Math.round(Number(head.timestamp - resolutionTime) / secondsPerBlock)));
+        closeBlock = latest - behind + CLOSE_MARGIN;
+        if (behind > 0n) closeBlockCache.set(cacheKey, closeBlock);
+      }
+      const scanTo = closeBlock < latest ? closeBlock : latest;
+
+      // Public RPCs cap eth_getLogs at 1,000 blocks and rate-limit callers,
+      // so the creation block is found once (walking back in windows) and
+      // finished windows are kept; each refresh only reads the open one.
+      let createdBlock = createdBlockCache.get(cacheKey);
+      const searchFloor = scanTo > MAX_SEARCH ? scanTo - MAX_SEARCH : 0n;
+      const lowest = searchFloor > startBlock ? searchFloor : startBlock;
+      for (let to = scanTo; createdBlock === undefined && to >= lowest; to -= LOG_RANGE) {
+        const from = to - LOG_RANGE + 1n > lowest ? to - LOG_RANGE + 1n : lowest;
         const created = await client.getContractEvents({
           address: deployment.factory,
           abi: sumoDemoFactoryAbi,
@@ -195,11 +234,11 @@ function useFeed(
           toBlock: to,
         });
         if (created[0]) {
-          fromBlock = created[0].blockNumber;
-          createdBlock = fromBlock;
-          break;
+          createdBlock = created[0].blockNumber;
+          createdBlockCache.set(cacheKey, createdBlock);
         }
       }
+      const fromBlock = createdBlock ?? startBlock;
 
       const pools = new Map<string, { pair: PairName; side: "YES" | "NO"; outcomeIsToken0: boolean }>();
       for (const pair of ["sumo", "plain"] as const) {
@@ -213,60 +252,64 @@ function useFeed(
         }
       }
 
-      const swaps = [];
-      const arbitrages = [];
-      for (let from = fromBlock; from <= latest; from += LOG_RANGE) {
-        const to = from + LOG_RANGE - 1n < latest ? from + LOG_RANGE - 1n : latest;
-        const [swapWindow, arbitrageWindow] = await Promise.all([
-          client.getContractEvents({
-            address: deployment.poolManager,
-            abi: poolManagerAbi,
-            eventName: "Swap",
-            args: { id: [...pools.keys()] as Hex[], sender: deployment.router },
-            fromBlock: from,
-            toBlock: to,
-          }),
-          client.getContractEvents({
-            address: deployment.arbitrageur,
-            abi: demoArbitrageurAbi,
-            eventName: "Arbitraged",
-            args: { pairId: [pairIds.sumo, pairIds.plain] },
-            fromBlock: from,
-            toBlock: to,
-          }),
-        ]);
-        swaps.push(...swapWindow);
-        arbitrages.push(...arbitrageWindow);
-      }
-
       const items: FeedItem[] = [];
-      for (const log of swaps) {
-        const pool = pools.get(log.args.id!);
-        if (!pool) continue;
-        // Swap amounts are the swapper's deltas: negative is what it paid.
-        const outcomeDelta = pool.outcomeIsToken0 ? log.args.amount0! : log.args.amount1!;
-        const usdcDelta = pool.outcomeIsToken0 ? log.args.amount1! : log.args.amount0!;
-        if (usdcDelta >= 0n) continue;
-        items.push({
-          kind: "trade",
-          key: `${log.transactionHash}-${log.logIndex}`,
-          block: log.blockNumber,
-          pair: pool.pair,
-          side: pool.side,
-          usdcIn: -usdcDelta,
-          received: outcomeDelta,
-          hash: log.transactionHash,
-        });
-      }
-      for (const log of arbitrages) {
-        items.push({
-          kind: "arbitrage",
-          key: `${log.transactionHash}-${log.logIndex}`,
-          block: log.blockNumber,
-          pair: log.args.pairId === pairIds.sumo ? "sumo" : "plain",
-          profit: log.args.profit!,
-          hash: log.transactionHash,
-        });
+      for (let from = fromBlock; from <= scanTo; from += LOG_RANGE) {
+        const end = from + LOG_RANGE - 1n;
+        const to = end < scanTo ? end : scanTo;
+        const windowKey = `${cacheKey}:${from}`;
+        let window = feedWindowCache.get(windowKey);
+        if (!window) {
+          const [swaps, arbitrages] = await Promise.all([
+            client.getContractEvents({
+              address: deployment.poolManager,
+              abi: poolManagerAbi,
+              eventName: "Swap",
+              args: { id: [...pools.keys()] as Hex[], sender: deployment.router },
+              fromBlock: from,
+              toBlock: to,
+            }),
+            client.getContractEvents({
+              address: deployment.arbitrageur,
+              abi: demoArbitrageurAbi,
+              eventName: "Arbitraged",
+              args: { pairId: [pairIds.sumo, pairIds.plain] },
+              fromBlock: from,
+              toBlock: to,
+            }),
+          ]);
+          window = [];
+          for (const log of swaps) {
+            const pool = pools.get(log.args.id!);
+            if (!pool) continue;
+            // Swap amounts are the swapper's deltas: negative is what it paid.
+            const outcomeDelta = pool.outcomeIsToken0 ? log.args.amount0! : log.args.amount1!;
+            const usdcDelta = pool.outcomeIsToken0 ? log.args.amount1! : log.args.amount0!;
+            if (usdcDelta >= 0n) continue;
+            window.push({
+              kind: "trade",
+              key: `${log.transactionHash}-${log.logIndex}`,
+              block: log.blockNumber,
+              pair: pool.pair,
+              side: pool.side,
+              usdcIn: -usdcDelta,
+              received: outcomeDelta,
+              hash: log.transactionHash,
+            });
+          }
+          for (const log of arbitrages) {
+            window.push({
+              kind: "arbitrage",
+              key: `${log.transactionHash}-${log.logIndex}`,
+              block: log.blockNumber,
+              pair: log.args.pairId === pairIds.sumo ? "sumo" : "plain",
+              profit: log.args.profit!,
+              hash: log.transactionHash,
+            });
+          }
+          // A full window well behind the head can't change any more.
+          if (end + FINALITY_MARGIN < latest) feedWindowCache.set(windowKey, window);
+        }
+        items.push(...window);
       }
       items.sort((a, b) => (a.block === b.block ? 0 : a.block > b.block ? -1 : 1));
       return { items, createdBlock };
@@ -297,7 +340,16 @@ function useHistory(questionId: bigint | undefined, market: Address | undefined,
   const blocks = feed?.createdBlock !== undefined
     ? [...new Set([feed.createdBlock, ...feed.items.map((item) => item.block)])].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))
     : [];
-  const newsBlock = feed?.items.find((item) => item.kind === "trade" && item.pair === "sumo" && item.usdcIn > 1_000_000_000n)?.block;
+  // The news is the biggest trade on the SUMO pair (it stops at 0.95, so its
+  // size depends on the pool, not on a fixed amount).
+  let newsBlock: bigint | undefined;
+  let biggest = 0n;
+  for (const item of feed?.items ?? []) {
+    if (item.kind === "trade" && item.pair === "sumo" && item.usdcIn > biggest) {
+      biggest = item.usdcIn;
+      newsBlock = item.block;
+    }
+  }
 
   const query = useQuery({
     queryKey: ["history", chainId, questionId?.toString(), blocks.map(String).join(",")],
@@ -309,10 +361,17 @@ function useHistory(questionId: bigint | undefined, market: Address | undefined,
           const key = `${chainId}:${questionId}:${block}`;
           let values = historyCache.get(key);
           if (!values) {
-            const [sumo, plain] = await Promise.all([
-              client.readContract({ address: deployment.hook, abi: sumoHookAbi, functionName: "pairState", args: [market], blockNumber: block }),
-              client.readContract({ address: deployment.factory, abi: sumoDemoFactoryAbi, functionName: "plainState", args: [questionId], blockNumber: block }),
-            ]);
+            const calls = [
+              { address: deployment.hook, abi: sumoHookAbi, functionName: "pairState", args: [market] },
+              { address: deployment.factory, abi: sumoDemoFactoryAbi, functionName: "plainState", args: [questionId] },
+            ] as const;
+            // One request per block where Multicall3 exists; Anvil has none.
+            const [sumo, plain] = isLocal
+              ? await Promise.all([
+                  client.readContract({ ...calls[0], blockNumber: block }),
+                  client.readContract({ ...calls[1], blockNumber: block }),
+                ])
+              : await client.multicall({ contracts: calls, blockNumber: block, allowFailure: false });
             values = { sumo: sumo.usdc + sumo.yes, plain: plain.usdc + plain.yes };
             historyCache.set(key, values);
           }

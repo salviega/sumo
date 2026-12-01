@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { formatUsdc } from "@/lib/format";
 
@@ -12,23 +12,38 @@ const SUMO = "#D02F72";
 const PLAIN = "#6D5BD0";
 const SEED = 2_000_000_000n;
 
-const W = 720;
-const H = 240;
-const L = 64;
-const R = 96;
+const L = 52;
 const T = 16;
 const B = 28;
+
+/** True on phone widths. The SVG always fills its box (width 100%); its
+ * viewBox is picked to be close to the real width, so text stays legible. */
+function useNarrow() {
+  const [narrow, setNarrow] = useState(false);
+  useEffect(() => {
+    const query = window.matchMedia("(max-width: 479px)");
+    const update = () => setNarrow(query.matches);
+    update();
+    query.addEventListener("change", update);
+    return () => query.removeEventListener("change", update);
+  }, []);
+  return narrow;
+}
 
 /** LP value if YES resolves, trade by trade, for both pairs on one axis. */
 export function ValueChart({ points }: { points: HistoryPoint[] }) {
   const [hover, setHover] = useState<number>();
-  if (points.length < 2) return null;
-
-  const all = points.flatMap((p) => [p.sumo, p.plain]).concat(SEED);
+  const narrow = useNarrow();
+  const W = narrow ? 340 : 720;
+  const H = narrow ? 220 : 260;
+  // Room on the right for the end labels; on phones they carry only the number.
+  const R = narrow ? 52 : 88;
+  const ready = points.length >= 2;
+  const all = (ready ? points : []).flatMap((p) => [p.sumo, p.plain]).concat(SEED);
   const toNum = (v: bigint) => Number(v) / 1e6;
   const lo = Math.floor(Math.min(...all.map(toNum)) / 50) * 50 - 50;
   const hi = Math.ceil(Math.max(...all.map(toNum)) / 50) * 50 + 25;
-  const x = (i: number) => L + ((W - L - R) * i) / (points.length - 1);
+  const x = (i: number) => L + ((W - L - R) * i) / Math.max(1, points.length - 1);
   const y = (v: bigint) => T + (H - T - B) * (1 - (toNum(v) - lo) / (hi - lo));
   const line = (key: "sumo" | "plain") => points.map((p, i) => `${x(i).toFixed(1)},${y(p[key]).toFixed(1)}`).join(" ");
   const last = points.length - 1;
@@ -36,7 +51,7 @@ export function ValueChart({ points }: { points: HistoryPoint[] }) {
   const active = hover !== undefined ? points[hover] : undefined;
 
   return (
-    <section aria-labelledby="chart-title" className="flex flex-col gap-3 border border-line p-5 sm:p-6">
+    <section aria-labelledby="chart-title" className="flex min-w-0 flex-col gap-3 border border-line p-5 sm:p-6">
       <header className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 id="chart-title" className="font-display text-xl font-bold">
           LP value if YES resolves, trade by trade
@@ -51,10 +66,14 @@ export function ValueChart({ points }: { points: HistoryPoint[] }) {
         </ul>
       </header>
 
-      <div className="relative">
+      <div className="relative w-full min-w-0">
+        {!ready ? (
+          <p className="animate-pulse py-16 text-center text-soft">Reading each block from the chain…</p>
+        ) : (
+        <>
         <svg
           viewBox={`0 0 ${W} ${H}`}
-          className="h-auto w-full"
+          className="block h-auto w-full"
           role="img"
           aria-label={`From 2,000 USDC, the SUMO LP ends at ${formatUsdc(points[last].sumo)} and the plain LP at ${formatUsdc(points[last].plain)} if YES resolves.`}
           onPointerMove={(event) => {
@@ -73,11 +92,11 @@ export function ValueChart({ points }: { points: HistoryPoint[] }) {
             </g>
           ))}
           <line x1={L} x2={W - R} y1={y(SEED)} y2={y(SEED)} stroke="var(--color-ink)" strokeDasharray="2 4" />
-          <text x={W - R + 6} y={y(SEED) + 4} fontSize="11" fill="var(--color-soft)">put in</text>
+          <text x={L + 6} y={y(SEED) - 6} fontSize="11" fill="var(--color-soft)">2,000 put in</text>
           {points.map((p, i) =>
             p.label ? (
               <text key={i} x={x(i)} y={H - 8} textAnchor={i === 0 ? "start" : "middle"} fontSize="11" fill="var(--color-soft)">
-                {p.label === "News" ? "News: YES to 0.95" : "Seed"}
+                {p.label === "News" ? (narrow ? "News" : "News: YES to 0.95") : "Seed"}
               </text>
             ) : null,
           )}
@@ -86,16 +105,18 @@ export function ValueChart({ points }: { points: HistoryPoint[] }) {
           <circle cx={x(last)} cy={y(points[last].sumo)} r="4" fill={SUMO} stroke="var(--color-paper)" strokeWidth="2" />
           <circle cx={x(last)} cy={y(points[last].plain)} r="4" fill={PLAIN} stroke="var(--color-paper)" strokeWidth="2" />
           <text x={x(last) + 8} y={y(points[last].sumo) - 4} fontSize="12" fontWeight="600" fill="var(--color-ink)" className="tabular-nums">
-            SUMO {toNum(points[last].sumo).toLocaleString("en-US", { maximumFractionDigits: 0 })}
+            {narrow ? "" : "SUMO "}{toNum(points[last].sumo).toLocaleString("en-US", { maximumFractionDigits: 0 })}
           </text>
           <text x={x(last) + 8} y={y(points[last].plain) + 14} fontSize="12" fontWeight="600" fill="var(--color-ink)" className="tabular-nums">
-            Plain {toNum(points[last].plain).toLocaleString("en-US", { maximumFractionDigits: 0 })}
+            {narrow ? "" : "Plain "}{toNum(points[last].plain).toLocaleString("en-US", { maximumFractionDigits: 0 })}
           </text>
           {hover !== undefined && (
             <line x1={x(hover)} x2={x(hover)} y1={T} y2={H - B} stroke="var(--color-ink)" strokeWidth="1" />
           )}
         </svg>
-        {active && hover !== undefined && (
+        </>
+        )}
+        {ready && active && hover !== undefined && (
           <div
             className="pointer-events-none absolute top-2 border border-ink bg-paper px-3 py-2 text-sm tabular-nums"
             style={{ left: `${(x(hover) / W) * 100}%`, transform: hover > last / 2 ? "translateX(-105%)" : "translateX(5%)" }}
@@ -107,6 +128,7 @@ export function ValueChart({ points }: { points: HistoryPoint[] }) {
         )}
       </div>
 
+      {ready && (
       <details>
         <summary className="min-h-11 cursor-pointer text-sm font-semibold">Show the numbers</summary>
         <table className="mt-2 w-full text-left text-sm tabular-nums">
@@ -124,6 +146,7 @@ export function ValueChart({ points }: { points: HistoryPoint[] }) {
           </tbody>
         </table>
       </details>
+      )}
     </section>
   );
 }

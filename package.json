@@ -1,0 +1,16 @@
+{
+  "name": "sumo",
+  "private": true,
+  "packageManager": "pnpm@12.3.4",
+  "scripts": {
+    "test": "forge test --root contracts -vvv",
+    "build:contracts": "forge build --root contracts --sizes",
+    "fmt": "forge fmt --root contracts && pnpm -r --if-present fmt",
+    "fmt:check": "forge fmt --root contracts --check",
+    "lint": "pnpm -r --if-present lint",
+    "typecheck": "pnpm -r --if-present typecheck",
+    "dev": "pnpm --filter web dev",
+    "build": "pnpm --filter web build",
+    "demo:bots": "pnpm --filter bots demo"
+  }
+}

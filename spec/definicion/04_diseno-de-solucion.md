@@ -11,7 +11,9 @@
 2. **El LP deposita colateral y retira colateral.** El LP nunca elige rangos, nunca reparte entre pools y nunca hace split/merge a mano. Todo lo demás lo hace el hook.
 3. **El trader no cambia nada.** Un swap en un pool SUMO se ve igual que en cualquier pool v4. Lo único nuevo es la fee, y se muestra en la cotización antes de firmar.
 4. **El riesgo se cobra cuando ocurre.** La fee depende del tiempo que falta para la resolución, de forma determinista y visible. Nada de parámetros ocultos ni ajustes manuales del admin durante el mercado.
-5. **Cada número del demo se puede verificar on-chain.** Lo que muestra la interfaz (posición, fees, comparación contra un LP normal) sale de estado del contrato o de eventos, no de cálculos solo del frontend.
+5. **Cada número del demo se puede verificar on-chain.** Lo que muestra la interfaz (precios, valor del LP, fees, comparación contra un LP normal) sale de estado del contrato o de eventos, no de cálculos solo del frontend. Por eso la comparación se hace contra **pools normales reales**, no contra una fórmula.
+6. **El foco es el par de pools y el hook.** La demo existe para que se vea el hook trabajando. El presentador firma una sola transacción (crear la pregunta) y el resto lo hacen bots.
+7. **Primero local, después testnet.** Nada se despliega en Unichain Sepolia sin haber corrido antes, completo, en Anvil.
 
 ---
 
@@ -23,6 +25,18 @@
 | **Trader**                         | Wallet EVM (directo o vía router)  | Compra o vende YES o NO contra USDC en un pool SUMO.                                                           |
 | **Creador del mercado**            | Wallet EVM que despliega los pools | Registra un mercado binario existente en SUMO, crea los pools YES/USDC y NO/USDC y fija los parámetros de fee. |
 | **Contrato del mercado** (externo) | Dirección del contrato             | Hace split/merge de YES + NO contra colateral y declara la resolución. No es un usuario: SUMO lo llama.        |
+
+**En la demo,** estos roles los juegan:
+
+| Rol en la demo   | Identidad                               | Qué hace                                                                                                                                                                                  |
+| ---------------- | --------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Presentador**  | Su wallet (RainbowKit)                  | Escribe la pregunta y firma **una** transacción, que crea la pregunta en el mock, el par SUMO y el par normal, y los fondea con el mismo capital. Después le da **Start** sin firmar nada. |
+| **Bot informado** | Wallet de bot (servidor)               | Trae "la noticia": compra YES hasta llevarlo de 0.50 a 0.95.                                                                                                                              |
+| **Bot de ruido** | Wallet de bot (servidor)                | Trades chicos en ambos sentidos, antes y después de la noticia.                                                                                                                           |
+| **Bot arbitrajista** | Wallet de bot (servidor)            | Busca YES + NO ≠ 1 y lo corrige con split/merge, quedándose la ganancia. En el par normal la encuentra; en el par SUMO no hay brecha que tomar.                                            |
+| **LP**           | La factory de la demo                   | Su capital es el depósito inicial: 2,000 USDC en SUMO y 2,000 USDC repartidos en los dos pools normales.                                                                                  |
+
+Los bots informado y de ruido hacen **exactamente los mismos trades, en el mismo orden**, en el par SUMO y en el par normal. El guion es determinista (semilla fija), así que la demo se puede repetir y da los mismos números.
 
 ---
 
@@ -59,6 +73,15 @@ Se fijan al crear el mercado y no cambian después.
 | `shares`              | número        | Participación en toda la liquidez del par (no por pool).                                   |
 | `depositedCollateral` | monto         | USDC depositado. Sirve para mostrar ganancia/pérdida y la comparación contra un LP normal. |
 
+### Par normal (solo para la demo)
+
+| Campo                    | Tipo    | Notas                                                                         |
+| ------------------------ | ------- | ----------------------------------------------------------------------------- |
+| `plainYesPool` / `plainNoPool` | pool v4 | YES/USDC y NO/USDC **sin hook**, fee fija (0.3%), mismo precio inicial (0.50). |
+| `plainDeposit`           | monto   | Mismo capital que el LP de SUMO (2,000 USDC), repartido entre los dos pools.  |
+
+Es la referencia de "lo que pasa hoy". Comparte el mercado (los mismos tokens YES/NO) con el par SUMO.
+
 ### Estado del par (lo que el hook mantiene)
 
 | Campo         | Tipo       | Notas                                                  |
@@ -71,46 +94,49 @@ Se fijan al crear el mercado y no cambian después.
 
 ## 4. Flujos
 
-### 4.1 Creador: registrar un mercado
+### 4.1 Presentador: crear la pregunta (la única firma de la demo)
 
-1. Conecta su wallet y abre **Crear mercado**.
-2. Pega la dirección del contrato del mercado. La interfaz lee y muestra los tokens YES, NO, el colateral y la fecha de resolución.
-3. Elige `baseFee`, `maxFee` y `rampStart` (con valores por defecto) y ve la curva de fee dibujada.
-4. Fija el precio inicial de YES (por defecto 0.50).
-5. Firma una transacción que crea los dos pools con el hook y registra el par.
-6. Ve el mercado en estado `Activo`, aún sin liquidez.
+1. Abre la pantalla **Demo** y conecta su wallet.
+2. Escribe la pregunta (por ejemplo, "Will the Fed cut rates in December?") y elige cuándo cierra (por defecto, en 15 minutos).
+3. Ve lo que va a pasar: se crea la pregunta en el mercado mock, un par SUMO y un par normal, cada uno con 2,000 USDC de prueba, los dos a 0.50.
+4. Firma **una** transacción (`createQuestion`).
+5. Ve los dos paneles, SUMO y Normal, con los mismos precios y el mismo valor del LP. El botón **Start demo** se habilita.
 
-### 4.2 LP: depositar
+### 4.2 Demo: Start
 
-1. Conecta su wallet y abre el mercado.
-2. Ve precio YES/NO, liquidez total, fee actual y tiempo a la resolución.
-3. Escribe cuántos USDC deposita. Ve cuántas shares recibe y cómo el hook va a repartir (split en YES + NO y liquidez en ambos pools).
-4. Aprueba USDC (si hace falta) y firma el depósito.
-5. Ve su posición: valor en USDC, shares, fees acumuladas.
+1. El presentador le da **Start demo**. No firma nada: los bots usan sus propias wallets en el servidor.
+2. Los bots siguen un guion fijo, y cada trade se ejecuta igual en los dos pares:
+   - **Ruido:** trades chicos en ambos sentidos.
+   - **Noticia:** el bot informado compra YES hasta llevarlo de 0.50 a 0.95.
+   - **Ruido** otra vez.
+3. Después de cada trade, el **arbitrajista** busca YES + NO ≠ 1. En el par normal la encuentra, la corrige con split/merge y se queda la ganancia. En el par SUMO no encuentra brecha, porque el hook ya reajustó el pool hermano dentro del mismo swap.
+4. Mientras tanto la pantalla actualiza, para cada par, los precios YES y NO y su suma, el valor del LP frente a los 2,000 iniciales, las fees cobradas y lo que se llevó el arbitrajista. También muestra cada trade con enlace a la tx.
+5. Al terminar, la pantalla deja el resultado final: el LP normal perdió ≈ 427 USDC y el LP de SUMO, menos (el número real sale de la cadena).
 
-### 4.3 Trader: swap
+### 4.3 Flujos de contrato sin pantalla
 
-1. Abre el mercado (o su interfaz habitual).
-2. Elige comprar o vender YES o NO y el monto.
-3. Ve la cotización: precio, slippage y **fee actual** (con el tiempo que falta para la resolución).
-4. Firma el swap.
-5. El hook ejecuta el swap, mueve el otro pool a `1 − p`, ajusta el inventario con split/merge y cobra la fee. Todo en la misma transacción.
-6. Ve los nuevos precios: YES + NO = 1.
+Los flujos de abajo existen en los contratos y se prueban en Foundry, pero en esta versión no tienen pantalla: en la demo los ejecutan la factory (depósito) y los bots (swaps).
 
-### 4.4 LP: ver y comparar
+### 4.3.1 LP: depositar
 
-1. Abre **Mi posición**.
-2. Ve valor actual, fees ganadas y la comparación: **"Con dos pools normales tendrías X"** (calculada con el mismo historial de precios).
-3. Ve la historia de rebalanceos del par (eventos del hook).
+1. Aprueba USDC y llama a `deposit` con el monto.
+2. El hook hace split en YES + NO y pone la liquidez en ambos pools.
+3. Recibe shares del par, proporcionales al inventario.
 
-### 4.5 LP: retirar
+### 4.3.2 Trader: swap
 
-1. En **Mi posición**, elige cuántas shares retirar.
-2. Ve lo que recibe: el hook hace merge de los pares YES + NO que pueda y devuelve USDC más los tokens sobrantes.
-3. Firma el retiro.
-4. Si el mercado ya está `Resuelto`, recibe además el token ganador sobrante para canjearlo en el contrato del mercado.
+1. Elige comprar o vender YES o NO y el monto, y obtiene la cotización con la **fee actual**.
+2. Firma el swap contra `SumoSwapRouter`.
+3. El hook ejecuta el swap, mueve el otro pool a `1 − p`, ajusta el inventario con split/merge y cobra la fee. Todo en la misma transacción.
+4. Los nuevos precios cumplen YES + NO = 1.
 
-### 4.6 Resolución
+### 4.3.3 LP: retirar
+
+1. Elige cuántas shares retirar.
+2. El hook hace merge de los pares YES + NO que pueda y devuelve USDC más los tokens sobrantes.
+3. Si el mercado ya está `Resuelto`, recibe además el token ganador sobrante para canjearlo en el contrato del mercado.
+
+### 4.4 Resolución
 
 1. Llega `resolutionTime`. El par pasa a `Cerrado` y no acepta swaps.
 2. El contrato del mercado declara el resultado. El par pasa a `Resuelto`.
@@ -120,14 +146,17 @@ Se fijan al crear el mercado y no cambian después.
 
 ## 5. Pantallas
 
-| Pantalla               | Qué muestra                                                                                         | Acción principal     |
-| ---------------------- | --------------------------------------------------------------------------------------------------- | -------------------- |
-| **Mercados**           | Lista de pares SUMO: pregunta, precio YES/NO, liquidez, fee actual, tiempo a la resolución, estado. | Abrir un mercado.    |
-| **Mercado — Trade**    | Precios YES/NO, curva de fee con el punto actual, formulario de swap con la cotización.             | Hacer swap.          |
-| **Mercado — Liquidez** | Liquidez total, inventario del hook, formulario de depósito con shares estimadas.                   | Depositar.           |
-| **Mi posición**        | Valor, shares, fees, comparación "SUMO vs dos pools normales", historia de rebalanceos.             | Retirar.             |
-| **Crear mercado**      | Datos leídos del contrato del mercado, parámetros de fee, preview de la curva.                      | Crear el par.        |
-| **Simulador (demo)**   | Escenario "llega una noticia y YES pasa de 0.50 a 0.95": pérdida del LP normal vs LP SUMO.          | Correr el escenario. |
+Una sola pantalla: **Demo** (`/`).
+
+| Zona                 | Qué muestra                                                                                                                                          | Acción                                   |
+| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------- |
+| **Pregunta**         | Formulario: pregunta y cuándo cierra. Después de crearla: la pregunta, el estado y el tiempo al cierre.                                              | **Create question** (la única firma).    |
+| **Control**          | Si los bots están corriendo, en qué paso del guion van (ruido / noticia / ruido).                                                                     | **Start demo** (sin firma).              |
+| **SUMO \| Normal**   | Dos paneles iguales: precio YES y NO y **su suma**, valor del LP frente a los 2,000 iniciales, fees cobradas, lo que se llevó el arbitrajista. En SUMO, además, la fee "ahora" sobre la curva. | —                                        |
+| **Trades**           | Feed de cada trade de los bots, en los dos pares, con enlace a la tx.                                                                                 | —                                        |
+| **Resultado**        | Al final: "+X USDC vs plain LP", con los dos números que salen de la cadena.                                                                          | —                                        |
+
+Las pantallas de Mercados, Liquidez, Mi posición y Crear mercado (con dirección de un mercado existente) quedan en el [09](./09_roadmap.md).
 
 ---
 
@@ -164,6 +193,7 @@ Se fijan al crear el mercado y no cambian después.
 - **Canje del token ganador dentro de SUMO:** lo hace el contrato del mercado.
 - **Mainnet, auditoría y optimización de gas:** fuera del alcance de un hackathon.
 - **App móvil y agregadores:** la demo es web.
+- **Pantallas para LPs y traders reales:** depositar, hacer swap y ver la posición existen en los contratos y en los tests, pero la web solo tiene la pantalla de demo.
 
 ---
 
@@ -176,10 +206,12 @@ Se fijan al crear el mercado y no cambian después.
 - El hook es dueño de toda la liquidez del par; el LP tiene shares del par, no posiciones por pool.
 - Fee por tiempo, con parámetros fijos por mercado.
 - Solo mercados binarios con colateral único.
-  **Pendientes:**
+- Contrato del mercado de la demo: un mock con split/merge, uno por pregunta.
+- Demo con bots: el presentador firma solo "crear la pregunta"; los bots hacen los trades con un guion fijo.
+- La comparación es contra **un par normal real** (pools v4 sin hook, fee 0.3%), con el mismo capital y los mismos trades. Se lee on-chain.
+- Primero local (Anvil), después testnet.
 
-- Mecánica del rebalanceo: (a) en `afterSwap` quitar liquidez del otro pool, mover su precio a `1 − p` y re-agregar; o (b) curva propia con `BeforeSwapDelta`.
-- Forma de la curva de fee (lineal, exponencial) y valores por defecto de `baseFee`, `maxFee`, `rampStart`.
-- Contrato del mercado para la demo: Seer real en Unichain Sepolia o un mock con split/merge.
-- Cómo se calcula la comparación "dos pools normales" (on-chain con un pool sombra o off-chain desde eventos).
-- Si la pantalla **Crear mercado** entra en la demo o el par se crea por script.
+**Pendientes:**
+
+- Mecánica del rebalanceo: (a) en `afterSwap` quitar liquidez del otro pool, mover su precio a `1 − p` y re-agregar; o (b) vía router en la misma tx. La decide el spike.
+- Valores de la curva de fee. Propuesta para mercados reales: 0.3% / 5% / 7 días. Para la demo: cierra en 15 min con rampa de 10 min, para que la fee suba en vivo.

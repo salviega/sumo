@@ -32,8 +32,8 @@ Horas en Bogotá (UTC−5).
 
 | Fase | Qué                                                 | Días | Fechas                                 |
 | ---- | --------------------------------------------------- | ---- | -------------------------------------- |
-| 0    | Andamiaje                                           | 0,25 | Lun 30 nov, noche                      |
-| 1    | Spike del rebalanceo (**compuerta**)                | 0,5  | Mar 1 dic, mañana                      |
+| ~~0~~ | ~~Andamiaje~~                                           | 0,25 | Lun 30 nov, noche                      |
+| ~~1~~ | ~~Spike del rebalanceo~~ (**compuerta pasada**)                | 0,5  | Mar 1 dic, mañana                      |
 | 2    | Hook completo + invariantes + piezas de demo        | 1    | Mar 1 dic tarde → Mié 2 dic mediodía   |
 | 3    | Demo completa en local (**compuerta de testnet**)   | 0,75 | Mié 2 dic tarde → Mié 2 dic noche      |
 | 4    | Unichain Sepolia + Vercel                           | 0,25 | Jue 3 dic, mañana (hasta las 11:00 am) |
@@ -41,7 +41,9 @@ Horas en Bogotá (UTC−5).
 
 ---
 
-## Fase 0 — Andamiaje
+## ~~Fase 0 — Andamiaje~~
+
+> **Hecha (30 nov).** `pnpm test` en verde con los tests del mock, CI verde en el PR #11 y repo público. Next.js resultó ser la 16 y wagmi quedó en 2.x porque RainbowKit 2 no soporta la 3.
 
 **Objetivo:** un repo público que compila, testea y tiene CI, sin lógica de SUMO todavía.
 
@@ -56,7 +58,9 @@ Horas en Bogotá (UTC−5).
 
 ---
 
-## Fase 1 — Spike del rebalanceo (compuerta)
+## ~~Fase 1 — Spike del rebalanceo (compuerta)~~
+
+> **Compuerta pasada (30 nov), sin plan C.** `test_spike_rebalance`: YES a 0.70 deja NO en 0.30 dentro de un tick; con el rebalanceo apagado, la suma queda en 1.20 y el test falla. v4 ya evita la recursión con `Hooks.noSelfCall` (ver [`spec/feedback/01_uniswap-v4.md`](../feedback/01_uniswap-v4.md)).
 
 **Objetivo:** probar, con el código mínimo, que tras un swap en el pool YES el hook puede mover el pool NO a `1 − p` y ajustar inventario en la misma transacción.
 

@@ -32,6 +32,12 @@ Evidence conventions:
 - `MockUSDC`, `OutcomeToken`, `IBinaryMarket` and `MockBinaryMarket`: test
   collateral and a binary market with split/merge and resolution, all with
   6 decimals (`test/MockBinaryMarket.t.sol`).
+- `PriceMath`: converts a pool's `sqrtPriceX96` to the outcome price in USDC
+  and back, for either token order (`test/PriceMath.t.sol`, fuzzed from 0.01
+  to 0.99).
+- Phase 1 gate passed: a spike hook rebalances the sibling pool to `1 − p`
+  inside `afterSwap`, with split/merge, in the same transaction. YES pushed to
+  0.70 leaves NO at 0.30 within one tick (`test/Spike.t.sol`).
 - Web base with the SUMO brand tokens and fonts, and wallet connection for
   Anvil and Unichain Sepolia.
 - CI on pull requests: contract format, build and tests; web lint, typecheck

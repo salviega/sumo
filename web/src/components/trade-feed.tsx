@@ -1,0 +1,41 @@
+import { formatUsdc, shortHash } from "@/lib/format";
+
+import type { FeedItem } from "./use-demo";
+
+const PAIR_LABEL = { sumo: "SUMO", plain: "Plain" } as const;
+
+export function TradeFeed({ items }: { items: FeedItem[] }) {
+  return (
+    <section aria-labelledby="feed-title" className="flex flex-col gap-3">
+      <h2 id="feed-title" className="font-display text-xl font-bold">
+        Trades
+      </h2>
+      {items.length === 0 ? (
+        <p className="text-soft">
+          No trades yet. When you press Start, each bot trade appears here twice: once on SUMO, once on the plain pools.
+        </p>
+      ) : (
+        <ol className="flex flex-col divide-y divide-line border-y border-line" aria-live="polite">
+          {items.slice(0, 40).map((item) => (
+            <li key={item.key} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-2 tabular-nums">
+              {item.kind === "trade" ? (
+                <span>
+                  Bot bought{" "}
+                  <span className={`font-semibold ${item.side === "YES" ? "text-yes" : "text-no"}`}>
+                    {formatUsdc(item.received).replace("USDC", item.side)}
+                  </span>{" "}
+                  for {formatUsdc(item.usdcIn)} · {PAIR_LABEL[item.pair]}
+                </span>
+              ) : (
+                <span className="font-semibold">
+                  Arbitrage took {formatUsdc(item.profit)} from {PAIR_LABEL[item.pair].toLowerCase()} LPs
+                </span>
+              )}
+              <span className="font-mono text-xs text-soft">{shortHash(item.hash)}</span>
+            </li>
+          ))}
+        </ol>
+      )}
+    </section>
+  );
+}

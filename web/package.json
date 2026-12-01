@@ -6,7 +6,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "@rainbow-me/rainbowkit": "^2.2.11",
@@ -15,6 +16,7 @@
     "@x402/evm": "^2.32.0",
     "@x402/extensions": "^2.32.0",
     "@x402/svm": "^2.32.0",
+    "bots": "workspace:*",
     "next": "16.4.6",
     "react": "19.3.0",
     "react-dom": "19.3.0",

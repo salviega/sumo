@@ -59,10 +59,28 @@ script runs from a terminal with `pnpm demo:bots`.
 - [`spec/feedback/`](./spec/feedback/): log of what we found building on Uniswap v4
 - [`AGENTS.md`](./AGENTS.md): repository rules
 
+## Deployed on Unichain Sepolia (chain 1301)
+
+Against Uniswap's canonical v4 PoolManager. Unichain is only the deployment
+network, not a partner integration. All contracts are verified on Sourcify.
+
+| Contract | Address |
+| --- | --- |
+| SumoHook | [`0xcbeDd3497040edB3b688BF781f07128269502AC0`](https://unichain-sepolia.blockscout.com/address/0xcbeDd3497040edB3b688BF781f07128269502AC0) |
+| SumoSwapRouter | [`0x047E227CcF41eD288EaB504C6E45EA68bAF5bbBA`](https://unichain-sepolia.blockscout.com/address/0x047E227CcF41eD288EaB504C6E45EA68bAF5bbBA) |
+| SumoDemoFactory | [`0x2aCbA238E06eC8625ee83a91Da991EC2b0282FB8`](https://unichain-sepolia.blockscout.com/address/0x2aCbA238E06eC8625ee83a91Da991EC2b0282FB8) |
+| DemoArbitrageur | [`0xd8aD7ce6BCE3A8F7C36E855D0Ae264699003cd1C`](https://unichain-sepolia.blockscout.com/address/0xd8aD7ce6BCE3A8F7C36E855D0Ae264699003cd1C) |
+| MockUSDC | [`0xceEc58ab32b095b5e5509F9B6B84b17271777c76`](https://unichain-sepolia.blockscout.com/address/0xceEc58ab32b095b5e5509F9B6B84b17271777c76) |
+| PoolManager (Uniswap) | [`0x00B036B58a818B1BC34d502D3fE730Db729e62AC`](https://unichain-sepolia.blockscout.com/address/0x00B036B58a818B1BC34d502D3fE730Db729e62AC) |
+
 ## Evidence
 
-_Filled in as phases close: test output, deployed addresses, transaction
-hashes and the demo video._
+- `pnpm test`: 51 tests; `pnpm test:invariant`: 10,000 runs per invariant,
+  no violations; `pnpm coverage`: 97.9% on `SumoHook.sol`.
+- The pitch scenario on Unichain Sepolia (question 1 of the factory): with the
+  same trades, arbitrage took 42.76 USDC from the plain pair and 0 from SUMO;
+  if YES resolves, the SUMO LP holds 1,989.00 USDC vs 1,858.19 for the plain LP.
+- Demo video: _coming with the submission._
 
 ## License
 

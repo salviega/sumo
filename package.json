@@ -4,6 +4,8 @@
   "packageManager": "pnpm@12.3.4",
   "scripts": {
     "test": "forge test --root contracts -vvv",
+    "test:invariant": "FOUNDRY_INVARIANT_RUNS=10000 forge test --root contracts --mc InvariantsTest",
+    "coverage": "node scripts/coverage.mjs",
     "build:contracts": "forge build --root contracts --sizes",
     "fmt": "forge fmt --root contracts && pnpm -r --if-present fmt",
     "fmt:check": "forge fmt --root contracts --check",

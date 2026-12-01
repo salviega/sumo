@@ -38,6 +38,17 @@ export type FeedItem =
   | { kind: "trade"; key: string; block: bigint; pair: PairName; side: "YES" | "NO"; usdcIn: bigint; received: bigint; hash: Hex }
   | { kind: "arbitrage"; key: string; block: bigint; pair: PairName; profit: bigint; hash: Hex };
 
+type Feed = { items: FeedItem[]; createdBlock: bigint | undefined };
+
+/** One point of the LP value chart: both pairs at the end of a block. */
+export type HistoryPoint = {
+  block: bigint;
+  label?: "Seed" | "News";
+  /** LP value if YES resolves (USDC, 6 decimals). */
+  sumo: bigint;
+  plain: bigint;
+};
+
 const REFRESH_MS = 1_000;
 /** The largest eth_getLogs range public Unichain RPCs accept. */
 const LOG_RANGE = 1_000n;
@@ -141,7 +152,8 @@ export function useDemo(questionId: bigint | undefined) {
     sumoState: live.data?.[0],
     pairs,
     keys,
-    feed: feed.data ?? [],
+    feed: feed.data?.items ?? [],
+    history: useHistory(questionId, market, feed.data),
     isLoading: question.isLoading || sumoKeys.isLoading || live.isLoading,
     error: question.error ?? sumoKeys.error ?? live.error,
     updatedAt: live.dataUpdatedAt,
@@ -163,14 +175,15 @@ function useFeed(
     queryKey: ["feed", chainId, questionId?.toString()],
     enabled: Boolean(client && keys && pairIds && questionId !== undefined),
     refetchInterval: REFRESH_MS,
-    queryFn: async (): Promise<FeedItem[]> => {
-      if (!client || !keys || !pairIds || questionId === undefined) return [];
+    queryFn: async (): Promise<Feed> => {
+      if (!client || !keys || !pairIds || questionId === undefined) return { items: [], createdBlock: undefined };
       const latest = await client.getBlockNumber();
       const startBlock = BigInt(deployment.startBlock);
 
       // Public RPCs cap eth_getLogs at 1,000 blocks. Find the question's
       // creation walking back from the latest block, then read in windows.
       let fromBlock = startBlock;
+      let createdBlock: bigint | undefined;
       for (let to = latest; to >= startBlock; to -= LOG_RANGE) {
         const from = to - LOG_RANGE + 1n > startBlock ? to - LOG_RANGE + 1n : startBlock;
         const created = await client.getContractEvents({
@@ -183,6 +196,7 @@ function useFeed(
         });
         if (created[0]) {
           fromBlock = created[0].blockNumber;
+          createdBlock = fromBlock;
           break;
         }
       }
@@ -254,7 +268,8 @@ function useFeed(
           hash: log.transactionHash,
         });
       }
-      return items.sort((a, b) => (a.block === b.block ? 0 : a.block > b.block ? -1 : 1));
+      items.sort((a, b) => (a.block === b.block ? 0 : a.block > b.block ? -1 : 1));
+      return { items, createdBlock };
     },
   });
 }
@@ -270,4 +285,42 @@ export function useRunStatus(questionId: bigint | undefined) {
       return body.status ?? "unknown";
     },
   });
+}
+
+// Past blocks never change, so each one is read once per page load.
+const historyCache = new Map<string, { sumo: bigint; plain: bigint }>();
+
+/** LP value if YES resolves, for both pairs, at the question's creation and
+ * after every block with a bot trade or an arbitrage. Read on-chain. */
+function useHistory(questionId: bigint | undefined, market: Address | undefined, feed: Feed | undefined) {
+  const client = usePublicClient({ chainId });
+  const blocks = feed?.createdBlock !== undefined
+    ? [...new Set([feed.createdBlock, ...feed.items.map((item) => item.block)])].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))
+    : [];
+  const newsBlock = feed?.items.find((item) => item.kind === "trade" && item.pair === "sumo" && item.usdcIn > 1_000_000_000n)?.block;
+
+  const query = useQuery({
+    queryKey: ["history", chainId, questionId?.toString(), blocks.map(String).join(",")],
+    enabled: Boolean(client && market && questionId !== undefined && blocks.length > 0),
+    queryFn: async (): Promise<HistoryPoint[]> => {
+      if (!client || !market || questionId === undefined) return [];
+      return Promise.all(
+        blocks.map(async (block) => {
+          const key = `${chainId}:${questionId}:${block}`;
+          let values = historyCache.get(key);
+          if (!values) {
+            const [sumo, plain] = await Promise.all([
+              client.readContract({ address: deployment.hook, abi: sumoHookAbi, functionName: "pairState", args: [market], blockNumber: block }),
+              client.readContract({ address: deployment.factory, abi: sumoDemoFactoryAbi, functionName: "plainState", args: [questionId], blockNumber: block }),
+            ]);
+            values = { sumo: sumo.usdc + sumo.yes, plain: plain.usdc + plain.yes };
+            historyCache.set(key, values);
+          }
+          const label = block === feed?.createdBlock ? ("Seed" as const) : block === newsBlock ? ("News" as const) : undefined;
+          return { block, label, ...values };
+        }),
+      );
+    },
+  });
+  return query.data ?? [];
 }

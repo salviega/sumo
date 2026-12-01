@@ -11,6 +11,7 @@ import { formatFee, formatSignedUsdc, formatUsdc } from "@/lib/format";
 import { CreateQuestion } from "./create-question";
 import { PairPanel, Skeleton } from "./pair-panel";
 import { TradeFeed } from "./trade-feed";
+import { ValueChart } from "./value-chart";
 import { useDemo, useQuestionCount, useRunStatus } from "./use-demo";
 
 const STATUS = ["Active", "Closed", "Resolved"] as const;
@@ -154,6 +155,8 @@ function Scoreboard({ questionId, onNewQuestion }: { questionId: bigint; onNewQu
         <PairPanel title="SUMO" subtitle="YES and NO pools with the SUMO hook" pair={demo.pairs?.sumo} highlight />
         <PairPanel title="Plain pools" subtitle="The same pools without a hook, as today" pair={demo.pairs?.plain} />
       </div>
+
+      <ValueChart points={demo.history} />
 
       {difference !== undefined && swaps > 0n && (
         <p className="font-display text-2xl font-bold tabular-nums">

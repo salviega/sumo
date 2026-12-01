@@ -73,6 +73,10 @@ Evidence conventions:
   watch SUMO and the plain pools side by side: YES + NO, what arbitrage took
   and the LP value if YES resolves, plus every trade. `POST /api/demo/start`
   runs the bots once per question and one question at a time.
+- Demo chart: LP value if YES resolves, trade by trade, SUMO and plain pools
+  on one axis, read on-chain at every block with a trade (one multicall per
+  block). Colors validated for color-blind separation; the plain line is also
+  dashed and both are labeled; a table view sits under it.
 - Web base with the SUMO brand tokens and fonts, and wallet connection for
   Anvil and Unichain Sepolia.
 - CI on pull requests: contract format, build and tests; web lint, typecheck
@@ -82,6 +86,13 @@ Evidence conventions:
 
 ### Fixed
 
+- The demo page stays within RPC limits: reads go to a dedicated RPC
+  (`NEXT_PUBLIC_RPC_URL`, batched), and the trade feed locates the run with a
+  binary search on the hook's `swapCount` instead of scanning logs by age,
+  then reads logs only in that range. The public Unichain endpoint had been
+  rate-limiting the page (429).
+- The trade feed shows a loading state, and an error message when the network
+  can't be read, instead of "No trades yet".
 - Demo bots no longer fail on load-balanced public RPCs: reads are pinned to
   the last confirmed block and retried, nonces are counted locally and gas
   limits are fixed (an arbitrage had run out of gas on a lagging estimate).

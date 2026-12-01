@@ -11,6 +11,7 @@ import { formatFee, formatSignedUsdc, formatUsdc } from "@/lib/format";
 import { CreateQuestion } from "./create-question";
 import { PairPanel, Skeleton } from "./pair-panel";
 import { TradeFeed } from "./trade-feed";
+import { ValueChart } from "./value-chart";
 import { useDemo, useQuestionCount, useRunStatus } from "./use-demo";
 
 const STATUS = ["Active", "Closed", "Resolved"] as const;
@@ -155,6 +156,8 @@ function Scoreboard({ questionId, onNewQuestion }: { questionId: bigint; onNewQu
         <PairPanel title="Plain pools" subtitle="The same pools without a hook, as today" pair={demo.pairs?.plain} />
       </div>
 
+      <ValueChart points={demo.history} />
+
       {difference !== undefined && swaps > 0n && (
         <p className="font-display text-2xl font-bold tabular-nums">
           {formatSignedUsdc(difference)} vs plain LP if the news was right
@@ -190,7 +193,7 @@ function Scoreboard({ questionId, onNewQuestion }: { questionId: bigint; onNewQu
         </dl>
       </details>
 
-      <TradeFeed items={demo.feed} />
+      <TradeFeed items={demo.feed} loading={demo.feedLoading} error={demo.feedError} />
     </div>
   );
 }

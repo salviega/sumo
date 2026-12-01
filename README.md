@@ -9,7 +9,7 @@ Built for the **UHI Hookathon** (Uniswap Hook Incubator, cohort UHI 11).
 
 **No partner integrations.**
 
-**Status:** Phase 0, scaffolding (see the [work plan](./spec/definicion/08_plan-de-trabajo.md)).
+**Status:** Phase 3, full demo on a local node (see the [work plan](./spec/definicion/08_plan-de-trabajo.md)).
 
 ## How it works
 
@@ -42,12 +42,15 @@ git clone --recurse-submodules https://github.com/salviega/sumo.git
 cd sumo
 pnpm install
 
-pnpm test        # contract tests (Foundry)
-pnpm dev         # demo screen on http://localhost:3000
+pnpm test            # contract tests (Foundry)
+pnpm test:invariant  # 10,000-run invariant suite
+pnpm demo:local      # Anvil + deploy + web on http://localhost:3000
 ```
 
-The full local demo (`pnpm demo:local`) and the testnet deployment arrive in
-later phases of the plan.
+With `pnpm demo:local` running, import Anvil account 1 into your wallet
+(mnemonic `test test test test test test test test test test test junk`,
+index 1), create a question on the page and press **Start demo**. The same
+script runs from a terminal with `pnpm demo:bots`.
 
 ## Documentation
 

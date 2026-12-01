@@ -119,11 +119,11 @@ La validación real vive en los contratos (§5 del 05); zod solo evita transacci
 | `POOL_MANAGER_ADDRESS`                                                                           | `contracts/script/DeployUnichain.s.sol` | Dirección del v4 `PoolManager` en Unichain Sepolia.                                                                           |
 | `NEXT_PUBLIC_RPC_URL`                                                                            | `web/`                          | Pública por diseño (va al navegador).                                                                                         |
 | `NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID`                                                           | `web/`                          | Pública por diseño.                                                                                                           |
-| `NEXT_PUBLIC_CHAIN_ID`                                                                           | `web/`, `bots/`                 | 31337 (Anvil) en local; 1301 (Unichain Sepolia, confirmar) en testnet. Elige el archivo de `web/lib/deployments/`.            |
+| `NEXT_PUBLIC_CHAIN_ID`                                                                           | `web/`, `bots/`                 | 31337 (Anvil) en local; 1301 (Unichain Sepolia, confirmar) en testnet. Elige las direcciones de esa red.                    |
 | `BOT_MNEMONIC`                                                                                   | `bots/`, `web/` (solo servidor) | **Sensible.** Wallets de los bots, solo testnet. Sin `NEXT_PUBLIC_`. En local no hace falta: se usan las cuentas de Anvil.     |
 | `BOT_RPC_URL`                                                                                    | `bots/`, `web/` (solo servidor) | RPC con el que firman los bots; por defecto `http://127.0.0.1:8545`.                                                          |
 
-Las direcciones de los contratos (`SumoHook`, `SumoSwapRouter`, `SumoDemoFactory`, `DemoArbitrageur`, `MockUSDC`) **no son variables**: `abi:sync` las escribe en `web/lib/deployments/<chainId>.json` y las leen la web y los bots.
+Las direcciones de los contratos (`SumoHook`, `SumoSwapRouter`, `SumoDemoFactory`, `DemoArbitrageur`, `MockUSDC`) **no son variables**: el deploy las escribe en `contracts/deployments/<chainId>.json`, `abi:sync` las pasa a `bots/src/generated/` y de ahí las leen los bots y la web.
 
 ---
 
@@ -139,8 +139,8 @@ Las direcciones de los contratos (`SumoHook`, `SumoSwapRouter`, `SumoDemoFactory
 | `deploy:local`      | `forge script DeployLocal.s.sol` contra Anvil (incluye el `PoolManager`).             |
 | `deploy:unichain`   | `forge script DeployUnichain.s.sol --rpc-url $UNICHAIN_SEPOLIA_RPC_URL --account <keystore> --broadcast --verify`. |
 | `demo:local`        | Todo en local: `anvil --block-time 1` + `deploy:local` + `abi:sync` + `next dev`.     |
-| `demo:bots`         | `tsx bots/src/cli.ts --market <id>`: el mismo guion que el botón Start, desde terminal. |
-| `abi:sync`          | Copia ABIs y direcciones de `contracts/out` y `broadcast/` a `web/lib/deployments/<chainId>.json`. |
+| `demo:bots`         | `tsx bots/src/cli.ts --question <id>` (por defecto, la última pregunta): el mismo guion que el botón Start, desde terminal. |
+| `abi:sync`          | Genera `bots/src/generated/` con los ABIs de `contracts/out` y las direcciones de `contracts/deployments/`. |
 | `dev` / `build`     | `next dev` / `next build` en `web/`.                                                  |
 
 ---

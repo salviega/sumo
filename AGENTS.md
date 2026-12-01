@@ -93,7 +93,7 @@ Work happens on `feature/**` (or `fix/**`, `chore/**`), never directly on
 **Contracts are deployed by hand**, first to a local Anvil node and only then
 to Unichain Sepolia (`08`, Phase 3 is the gate for Phase 4). A testnet deploy
 leaves its evidence in `contracts/broadcast/` (committed for chain 1301,
-ignored for 31337) and in the addresses file under `web/src/lib/deployments/`.
+ignored for 31337) and in `contracts/deployments/<chainId>.json`, which `pnpm abi:sync` turns into `bots/src/generated/` for the bots and the web.
 The web deploys to Vercel by hand from `web/`.
 
 ## Tests come first

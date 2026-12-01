@@ -94,17 +94,17 @@ sumo/
 │   │   ├── FeeCurve.t.sol
 │   │   ├── DemoFactory.t.sol
 │   │   └── Comparison.t.sol        # SUMO vs par normal, con arbitrajista
-│   └── script/{DeployLocal,DeployUnichain}.s.sol
+│   ├── script/{SumoDeploy.sol,DeployLocal.s.sol,DeployUnichain.s.sol}
+│   └── deployments/<chainId>.json
 ├── bots/                     # Node + TS + viem
-│   └── src/{guion,run,cli}.ts · src/bots/{informed,noise,arbitrageur}.ts
+│   └── src/{guion,run,cli,artifacts,math}.ts · src/generated/ (abi:sync)
 ├── web/                      # Next.js
-│   ├── app/page.tsx                # pantalla Demo
-│   ├── app/api/demo/start/route.ts
-│   └── lib/deployments/{31337,1301}.json
+│   ├── src/app/page.tsx            # pantalla Demo
+│   ├── src/app/api/demo/start/route.ts
 └── README.md                 # "No partner integrations"
 ```
 
-Monorepo pnpm: `abi:sync` copia ABIs y direcciones de `contracts/` a `web/lib/deployments/`, y `bots/` lee el mismo archivo.
+Monorepo pnpm: el deploy escribe las direcciones en `contracts/deployments/<chainId>.json` y `abi:sync` genera `bots/src/generated/` (ABIs tipados y direcciones). La web importa del paquete `bots` tanto esos artefactos como el runner, así que hay una sola copia.
 
 ---
 
@@ -193,7 +193,7 @@ Autenticación = la wallet que firma. Sin cuentas ni sesiones.
 
 ## 8. Trabajos automáticos
 
-No hay cron. El rebalanceo corre dentro de cada swap y el cambio de estado a Cerrado depende de `block.timestamp`. Los bots corren **solo cuando el presentador le da Start**: un guion fijo de ≤ 2 min (ruido → noticia 0.50 → 0.95 → ruido). Cada trade va a los dos pares y, después de cada uno, el arbitrajista revisa los dos. El mismo runner se llama desde la ruta o desde la CLI (`pnpm demo:bots --market <id>`).
+No hay cron. El rebalanceo corre dentro de cada swap y el cambio de estado a Cerrado depende de `block.timestamp`. Los bots corren **solo cuando el presentador le da Start**: un guion fijo de ≤ 2 min (ruido → noticia 0.50 → 0.95 → ruido). Cada trade va a los dos pares y, después de cada uno, el arbitrajista revisa los dos. El mismo runner se llama desde la ruta o desde la CLI (`pnpm demo:bots --question <id>`).
 
 ---
 

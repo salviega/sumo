@@ -46,14 +46,24 @@ No hay base de datos. El "dato" son los contratos.
 | Tailwind CSS          | 4.x     | Estilos, con los colores y tipografía del deck.                 |
 | Recharts              | 2.x     | Curva de fee, precios YES/NO, comparación SUMO vs LP normal.    |
 
+### Bots de la demo (`bots/`)
+
+| Tecnología | Versión | Para qué                                                                                   |
+| ---------- | ------- | ------------------------------------------------------------------------------------------ |
+| Node.js    | 22 LTS  | Runtime de los bots (el mismo de la ruta `/api/demo/start`).                               |
+| viem       | 2.x     | Wallets derivadas de `BOT_MNEMONIC`, `writeContract`, `waitForTransactionReceipt`, lecturas. |
+| tsx        | 4.x     | Correr la CLI en TypeScript sin paso de build.                                             |
+
+Sin librería de PRNG: el guion usa un generador de semilla fija de pocas líneas (mulberry32) para que la demo dé siempre los mismos trades.
+
 ---
 
 ## 4. Formularios y validación
 
 | Tecnología      | Versión | Para qué                                                              |
 | --------------- | ------- | --------------------------------------------------------------------- |
-| react-hook-form | 7.x     | Formularios de depósito, retiro, swap y crear mercado.                |
-| zod             | 3.x     | Validar montos, direcciones y parámetros de fee antes de armar la tx. |
+| react-hook-form | 7.x     | Formulario de "crear la pregunta".                                    |
+| zod             | 3.x     | Validar la pregunta y el tiempo al cierre antes de armar la tx, y el cuerpo de `/api/demo/start`. |
 
 La validación real vive en los contratos (§5 del 05); zod solo evita transacciones que van a revertir.
 
@@ -106,11 +116,14 @@ La validación real vive en los contratos (§5 del 05); zod solo evita transacci
 | `UNICHAIN_SEPOLIA_RPC_URL`                                                                       | `contracts/` (scripts), `web/`  | Si es de un proveedor con API key, es semi-sensible.                                                                          |
 | `DEPLOYER_PRIVATE_KEY`                                                                           | `contracts/script/*`            | **Sensible.** Wallet solo de testnet, sin fondos reales. Mejor usar `cast wallet import` (keystore) y `--account`, no `.env`. |
 | `ETHERSCAN_API_KEY` / `VERIFIER_URL`                                                             | `forge verify-contract`         | Verificación en el explorer.                                                                                                  |
-| `POOL_MANAGER_ADDRESS`                                                                           | `contracts/script/Deploy.s.sol` | Dirección del v4 `PoolManager` en Unichain Sepolia.                                                                           |
+| `POOL_MANAGER_ADDRESS`                                                                           | `contracts/script/DeployUnichain.s.sol` | Dirección del v4 `PoolManager` en Unichain Sepolia.                                                                           |
 | `NEXT_PUBLIC_RPC_URL`                                                                            | `web/`                          | Pública por diseño (va al navegador).                                                                                         |
 | `NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID`                                                           | `web/`                          | Pública por diseño.                                                                                                           |
-| `NEXT_PUBLIC_CHAIN_ID`                                                                           | `web/`                          | 1301 (Unichain Sepolia) — confirmar.                                                                                          |
-| `NEXT_PUBLIC_SUMO_HOOK_ADDRESS`, `NEXT_PUBLIC_SUMO_ROUTER_ADDRESS`, `NEXT_PUBLIC_MARKET_ADDRESS` | `web/`                          | Se llenan desde el output del deploy.                                                                                         |
+| `NEXT_PUBLIC_CHAIN_ID`                                                                           | `web/`, `bots/`                 | 31337 (Anvil) en local; 1301 (Unichain Sepolia, confirmar) en testnet. Elige el archivo de `web/lib/deployments/`.            |
+| `BOT_MNEMONIC`                                                                                   | `bots/`, `web/` (solo servidor) | **Sensible.** Wallets de los bots, solo testnet. Sin `NEXT_PUBLIC_`. En local no hace falta: se usan las cuentas de Anvil.     |
+| `BOT_RPC_URL`                                                                                    | `bots/`, `web/` (solo servidor) | RPC con el que firman los bots; por defecto `http://127.0.0.1:8545`.                                                          |
+
+Las direcciones de los contratos (`SumoHook`, `SumoSwapRouter`, `SumoDemoFactory`, `DemoArbitrageur`, `MockUSDC`) **no son variables**: `abi:sync` las escribe en `web/lib/deployments/<chainId>.json` y las leen la web y los bots.
 
 ---
 
@@ -123,10 +136,11 @@ La validación real vive en los contratos (§5 del 05); zod solo evita transacci
 | `test:invariant`    | Solo `Invariants.t.sol` con más corridas (`FOUNDRY_INVARIANT_RUNS`).                  |
 | `fmt` / `fmt:check` | `forge fmt` y `prettier`.                                                             |
 | `lint`              | `slither` en `contracts/`, `eslint` en `web/`.                                        |
-| `deploy:local`      | `anvil` + `forge script Deploy.s.sol` contra el nodo local.                           |
-| `deploy:unichain`   | `forge script Deploy.s.sol --rpc-url $UNICHAIN_SEPOLIA_RPC_URL --broadcast --verify`. |
-| `demo:news`         | `forge script Demo.s.sol`: swaps grandes que llevan YES de 0.50 a 0.95.               |
-| `abi:sync`          | Copia ABIs y direcciones de `contracts/out` y `broadcast/` a `web/lib`.               |
+| `deploy:local`      | `forge script DeployLocal.s.sol` contra Anvil (incluye el `PoolManager`).             |
+| `deploy:unichain`   | `forge script DeployUnichain.s.sol --rpc-url $UNICHAIN_SEPOLIA_RPC_URL --account <keystore> --broadcast --verify`. |
+| `demo:local`        | Todo en local: `anvil --block-time 1` + `deploy:local` + `abi:sync` + `next dev`.     |
+| `demo:bots`         | `tsx bots/src/cli.ts --market <id>`: el mismo guion que el botón Start, desde terminal. |
+| `abi:sync`          | Copia ABIs y direcciones de `contracts/out` y `broadcast/` a `web/lib/deployments/<chainId>.json`. |
 | `dev` / `build`     | `next dev` / `next build` en `web/`.                                                  |
 
 ---
@@ -142,6 +156,8 @@ La validación real vive en los contratos (§5 del 05); zod solo evita transacci
 | Seer en Unichain Sepolia                 | `MockBinaryMarket`          | No sabemos si está desplegado; el mock con `IBinaryMarket` permite cambiarlo después. |
 | Oráculo de volatilidad (Chainlink, etc.) | Fee por `block.timestamp`   | Sin dependencia externa y verificable.                                                |
 | Mock HTML actual como app final          | Next.js + wagmi             | El mock no firma transacciones. Se reutiliza su diseño.                               |
+| `Demo.s.sol` corrido a mano              | Bots en Node                | La demo corre mientras se explica, con el mismo guion en los dos pares.               |
+| Fórmula de IL en el frontend             | Par normal real on-chain    | Verificable y muestra lo que se llevan los arbitrajistas.                             |
 | Yellow                                   | —                           | Los trades no pasarían por el hook.                                                   |
 | Partners del Hookathon                   | —                           | Decisión del 21 nov: "No partner integrations".                                       |
 
@@ -153,4 +169,4 @@ La validación real vive en los contratos (§5 del 05); zod solo evita transacci
 - Confirmar `chainId`, RPC público, explorer y dirección del `PoolManager` de v4 en Unichain Sepolia.
 - Decidir si se usa `BaseHook` de `v4-periphery` o el de OpenZeppelin `uniswap-hooks`.
 - Decidir si Slither entra en CI o solo se corre a mano (puede dar falsos positivos con v4).
-- Si no da tiempo para el frontend, qué partes de §3 y §4 se recortan.
+- Si no da tiempo para el frontend, la demo corre con `pnpm demo:bots` y se muestra la salida de terminal (recortes del 08).

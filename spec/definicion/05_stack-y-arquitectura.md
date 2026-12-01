@@ -18,7 +18,13 @@
 | Colateral               | `MockUSDC` (ERC-20, 6 decimales)                                                              | USDC de testnet                           | Mint libre para la demo.                                                                                                                      |
 | Red                     | Unichain Sepolia                                                                              | Sepolia, Base Sepolia                     | Las pools de la demo corren ahí; v4 desplegado. No se reclama como integración.                                                               |
 | Framework de contratos  | Foundry + v4-template (`v4-core`, `v4-periphery`)                                             | Hardhat                                   | Estándar en UHI; tests rápidos y fuzzing.                                                                                                     |
-| Frontend                | Next.js + wagmi + viem + RainbowKit                                                           | Reusar el mock HTML                       | El mock no firma transacciones; esto sí. Se mantiene el brand del deck.                                                                       |
+| Depósito y retiro       | Funciones `deposit`/`withdraw` en `SumoHook` (con su propio `unlockCallback`)                 | Hacerlo en el router                      | El hook es el único que puede mover la liquidez de sus pools; así no hay un intermediario más con permisos.                                   |
+| Swaps                   | `SumoSwapRouter` mínimo, el mismo para el par SUMO y el par normal                            | `V4Router` / `UniversalRouter`            | Los bots llaman igual a los dos pares; menos codificación de comandos.                                                                        |
+| Comparación             | **Par normal real**: pools v4 YES/USDC y NO/USDC **sin hook**, fee 0.3%, mismo capital         | Fórmula de IL en el frontend              | Es verificable on-chain y muestra también lo que se llevan los arbitrajistas.                                                                |
+| Creación en la demo     | `SumoDemoFactory.createQuestion`: mock + par SUMO + par normal + fondeo, en **una** tx        | Scripts separados                         | Es la única firma del presentador.                                                                                                            |
+| Trades en la demo       | Bots en Node (`bots/`, viem) con guion determinista; incluye un arbitrajista (`DemoArbitrageur`) | `Demo.s.sol` corrido a mano            | Corren mientras el presentador explica, y los mismos trades van a los dos pares.                                                              |
+| Frontend                | Next.js + wagmi + viem + RainbowKit: una pantalla de demo y la ruta `/api/demo/start`         | Reusar el mock HTML                       | El mock no firma transacciones; esto sí. Se mantiene el brand del deck.                                                                       |
+| Orden de despliegue     | Todo en Anvil primero (tests + demo completa); después Unichain Sepolia                       | Probar directo en testnet                 | Los errores se encuentran en segundos y sin faucet.                                                                                           |
 | Datos históricos        | Lectura de eventos con viem (`getLogs`)                                                       | Subgraph / indexer                        | Pocos mercados y poco volumen; un indexer es tiempo que no tenemos.                                                                           |
 | Hosting frontend        | Vercel                                                                                        | Servidor propio                           | Gratis y deploy en un comando.                                                                                                                |
 
@@ -27,37 +33,40 @@
 ## 2. Arquitectura
 
 ```
-                 ┌──────────────────────────┐
-   Wallet ──────▶│  Frontend (Next.js)      │
-   (LP/Trader)   │  wagmi + viem            │
-                 └──────┬───────────┬───────┘
-          firma tx      │           │  lectura (eth_call, getLogs)
-                        ▼           ▼
-   ─────────────────────── Unichain Sepolia ───────────────────────
-                 ┌──────────────────────────┐
-                 │  SumoRouter (periphery)  │  deposit / withdraw / swap
-                 └──────┬───────────────────┘
-                        │ unlock()
-                        ▼
-                 ┌──────────────────────────┐     ┌──────────────────┐
-                 │  PoolManager (v4)        │◀───▶│  SumoHook        │
-                 │  ├─ pool YES/USDC        │hooks│  - fee dinámica  │
-                 │  └─ pool NO/USDC         │     │  - rebalanceo    │
-                 └──────────────────────────┘     │  - shares ERC-20 │
-                                                  └────────┬─────────┘
-                                                           │ split / merge
-                                                           ▼
-                                                  ┌──────────────────┐
-                                                  │ MockBinaryMarket │
-                                                  │ (YES, NO, USDC)  │
-                                                  └──────────────────┘
+   Presentador                         ┌──────────────────────────────┐
+   (wallet) ──── createQuestion ──────▶│  Frontend (Next.js)          │
+                                       │  pantalla Demo + lecturas    │
+                                       │  /api/demo/start ──▶ bots/   │
+                                       └───┬───────────────┬──────────┘
+                    1 firma del presentador│               │ tx de los bots (wallets del servidor)
+                                           ▼               ▼
+   ───────────────────────── Anvil (local) → Unichain Sepolia ─────────────────────────
+     ┌──────────────────┐      ┌──────────────────┐   ┌──────────────────┐
+     │ SumoDemoFactory  │      │ SumoSwapRouter   │   │ DemoArbitrageur  │
+     │ crea y fondea    │      │ swaps (ambos)    │   │ split/merge+swap │
+     └───────┬──────────┘      └────────┬─────────┘   └────────┬─────────┘
+             │ unlock()                 │ unlock()             │ unlock()
+             ▼                          ▼                      ▼
+     ┌──────────────────────────────────────────┐     ┌──────────────────┐
+     │  PoolManager (v4)                        │◀───▶│  SumoHook        │
+     │  ├─ SUMO:   YES/USDC · NO/USDC  (hook)   │hooks│  - fee dinámica  │
+     │  └─ Normal: YES/USDC · NO/USDC  (sin hook)│    │  - rebalanceo    │
+     └──────────────────────────────────────────┘     │  - deposit/withdraw, shares │
+                                                      └────────┬─────────┘
+                                                               │ split / merge
+                                                               ▼
+                                                      ┌──────────────────┐
+                                                      │ MockBinaryMarket │
+                                                      │ (1 por pregunta) │
+                                                      └──────────────────┘
 ```
 
-**Cómo se hablan:** el usuario firma contra `SumoRouter`, que abre `unlock()` en el `PoolManager`. El `PoolManager` llama a `SumoHook` en `beforeSwap` (fee) y `afterSwap` (rebalanceo). Dentro del mismo `unlock`, el hook modifica la liquidez del pool hermano, llama a `split`/`merge` del mercado y liquida deltas. Todo en una transacción.
+**Cómo se hablan:** el presentador firma `createQuestion` en `SumoDemoFactory`, que despliega el mercado mock, registra el par SUMO en el hook y crea y fondea el par normal. Con **Start**, la ruta `/api/demo/start` corre los bots: cada trade pasa por `SumoSwapRouter`, que abre `unlock()` en el `PoolManager`. En los pools SUMO, el `PoolManager` llama a `SumoHook` en `beforeSwap` (fee) y `afterSwap` (rebalanceo). Dentro del mismo `unlock`, el hook modifica la liquidez del pool hermano, llama a `split`/`merge` del mercado y liquida deltas. Los pools normales no tienen hook: quedan desalineados hasta que `DemoArbitrageur` los corrige.
 
 **Qué no habla con qué:**
 
-- El frontend nunca escribe estado propio: no hay backend ni base de datos.
+- No hay base de datos. La única pieza de servidor es `/api/demo/start`, que solo firma tx de los bots con wallets de testnet; no guarda estado.
+- El frontend no calcula los números que muestra: los lee de views de los contratos.
 - Nadie agrega liquidez directo al `PoolManager` en pools SUMO: el hook lo bloquea en `beforeAddLiquidity`.
 - El hook no consulta oráculos externos; la fee solo depende de `block.timestamp`.
 - Solo el hook llama a `split`/`merge` con el inventario del par.
@@ -68,26 +77,34 @@
 
 ```
 sumo/
-├── contracts/                # Foundry
+├── package.json · pnpm-workspace.yaml   # scripts raíz (06 §9)
+├── contracts/                # Foundry (desde v4-template)
 │   ├── src/
-│   │   ├── SumoHook.sol
-│   │   ├── SumoRouter.sol
-│   │   ├── libraries/FeeCurve.sol
+│   │   ├── SumoHook.sol            # hook + deposit/withdraw + views
+│   │   ├── SumoShare.sol           # ERC-20 de shares, uno por mercado
+│   │   ├── SumoSwapRouter.sol
+│   │   ├── libraries/{FeeCurve,PriceMath}.sol
 │   │   ├── interfaces/IBinaryMarket.sol
-│   │   └── mocks/{MockBinaryMarket,MockUSDC}.sol
+│   │   ├── mocks/{MockUSDC,OutcomeToken,MockBinaryMarket}.sol
+│   │   └── demo/{SumoDemoFactory,DemoArbitrageur}.sol
 │   ├── test/
+│   │   ├── Spike.t.sol             # compuerta de la Fase 1
 │   │   ├── SumoHook.t.sol          # flujos
 │   │   ├── Invariants.t.sol        # YES+NO=1, solvencia
 │   │   ├── FeeCurve.t.sol
-│   │   └── Comparison.t.sol        # SUMO vs 2 pools normales
-│   └── script/Deploy.s.sol
+│   │   ├── DemoFactory.t.sol
+│   │   └── Comparison.t.sol        # SUMO vs par normal, con arbitrajista
+│   └── script/{DeployLocal,DeployUnichain}.s.sol
+├── bots/                     # Node + TS + viem
+│   └── src/{guion,run,cli}.ts · src/bots/{informed,noise,arbitrageur}.ts
 ├── web/                      # Next.js
-│   ├── app/{markets,market/[id],position}/
-│   └── lib/{contracts,abi}/
+│   ├── app/page.tsx                # pantalla Demo
+│   ├── app/api/demo/start/route.ts
+│   └── lib/deployments/{31337,1301}.json
 └── README.md                 # "No partner integrations"
 ```
 
-Monorepo simple: los ABIs y direcciones desplegadas se copian de `contracts/` a `web/lib` en el deploy.
+Monorepo pnpm: `abi:sync` copia ABIs y direcciones de `contracts/` a `web/lib/deployments/`, y `bots/` lee el mismo archivo.
 
 ---
 
@@ -102,8 +119,10 @@ No hay base de datos. Todo vive on-chain.
 | Inventario del par                                                         | Liquidez en `PoolManager` + saldos del hook                           | getter `inventory(marketId)`            |
 | Shares del LP                                                              | ERC-20 de shares en `SumoHook`                                        | `balanceOf`                             |
 | Fees acumuladas                                                            | Dentro de la liquidez (se autocapitalizan)                            | Derivado de `inventory` / `totalShares` |
-| Historia de rebalanceos y swaps                                            | Eventos `Rebalanced`, `Swap`, `Deposit`, `Withdraw`                   | `getLogs` desde el frontend             |
-| Comparación vs 2 pools normales                                            | Calculada en el frontend con el historial de precios                  | Fórmula de IL sobre eventos             |
+| Historia de rebalanceos y swaps                                            | Eventos `Rebalanced`, `FeeCharged`, `Swap`, `Deposit`, `Withdraw`     | `getLogs` desde el frontend             |
+| Estado del par SUMO (precios, suma, valor del LP, fees)                    | `SumoHook`                                                            | view `pairState(marketId)`              |
+| Estado del par normal (precios, suma, valor del LP)                        | `PoolManager` (pools sin hook) leído por `SumoDemoFactory`            | view `plainState(questionId)`           |
+| Ganancia del arbitrajista por par                                          | `DemoArbitrageur`                                                     | view `profit(pairKey)`                  |
 | Estado del mercado (Activo/Cerrado/Resuelto)                               | `block.timestamp` vs `resolutionTime` + `MockBinaryMarket.resolved()` | getter `status(marketId)`               |
 
 ---
@@ -165,14 +184,16 @@ Autenticación = la wallet que firma. Sin cuentas ni sesiones.
 | `PoolManager`        | Llamar callbacks del hook (`onlyPoolManager`)                        | —                                                            |
 | `SumoHook`           | Modificar liquidez de sus pools; `split`/`merge`                     | —                                                            |
 | Owner del hook       | Nada sobre fondos ni params (sin admin keys)                         | Pausar, mover fondos, cambiar fees                           |
+| `SumoDemoFactory`    | Crear mercado mock, registrar el par, fondear ambos pares (mint de MockUSDC) | Nada fuera de las preguntas que crea                   |
+| `DemoArbitrageur`    | Comprar/vender y split/merge en cualquier par; revierte si no gana   | Tocar la liquidez de los pools                               |
 
-**Superficie: frontend** — solo lee y arma transacciones; no tiene permisos propios.
+**Superficie: frontend** — el navegador solo lee y arma la tx de `createQuestion`. La ruta `/api/demo/start` firma con las wallets de los bots (`BOT_MNEMONIC`, solo testnet). Tiene dos guardas: corre **una vez por pregunta** (se niega si `swapCount(marketId) > 0`) y **una a la vez** (candado en memoria). Lo peor que puede pasar si alguien la llama es gastar ETH de faucet.
 
 ---
 
 ## 8. Trabajos automáticos
 
-No hay. El rebalanceo corre dentro de cada swap y el cambio de estado a Cerrado depende de `block.timestamp`. Para la demo, un script de Foundry (`script/Demo.s.sol`) simula "llega una noticia" con swaps grandes, corrido a mano.
+No hay cron. El rebalanceo corre dentro de cada swap y el cambio de estado a Cerrado depende de `block.timestamp`. Los bots corren **solo cuando el presentador le da Start**: un guion fijo de ≤ 2 min (ruido → noticia 0.50 → 0.95 → ruido). Cada trade va a los dos pares y, después de cada uno, el arbitrajista revisa los dos. El mismo runner se llama desde la ruta o desde la CLI (`pnpm demo:bots --market <id>`).
 
 ---
 
@@ -197,7 +218,9 @@ No hay. El rebalanceo corre dentro de cada swap y el cambio de estado a Cerrado 
 | Gas del rebalanceo demasiado alto                                                                                      | Swaps caros o fallan por límite de bloque | En testnet no importa; documentarlo como trabajo futuro.                                                                                                                                                       |
 | Precios cerca de 0 o 1 (liquidez full range casi vacía en un lado)                                                     | Split/merge con montos degenerados        | Limitar precio a [0.01, 0.99] y revertir afuera.                                                                                                                                                               |
 | Unichain Sepolia inestable o faucet seco el día de la entrega                                                          | No hay demo en vivo                       | Demo grabada + tests en Foundry + fork local con Anvil.                                                                                                                                                        |
-| No da tiempo para el frontend real                                                                                     | Se pierde puntaje de funcionalidad/pitch  | Usar el mock HTML existente conectado a lecturas on-chain, o entregar solo tests + scripts (el Hookathon acepta "tests o frontend").                                                                           |
+| No da tiempo para el frontend real                                                                                     | Se pierde puntaje de funcionalidad/pitch  | Correr los bots desde la CLI y mostrar su salida, o entregar solo tests + scripts (el Hookathon acepta "tests o frontend").                                                                                     |
+| `createQuestion` demasiado pesado en gas (despliega mercado, crea 4 pools, fondea)                                     | La tx no entra en el bloque               | Medirlo en `DemoFactory.t.sol`. Si no entra, el fondeo pasa a una segunda llamada.                                                                                                                             |
+| Los bots fallan en vivo (nonce, RPC) o la ruta pasa los 300 s de Vercel                                                | La demo se corta                          | Tx en serie esperando cada receipt, guion ≤ 2 min, CLI de respaldo y video grabado.                                                                                                                            |
 
 ---
 
@@ -206,5 +229,3 @@ No hay. El rebalanceo corre dentro de cada swap y el cambio de estado a Cerrado 
 - **Confirmar la mecánica del rebalanceo** con un spike en Foundry antes de escribir el resto del hook.
 - Confirmar que la dirección del `PoolManager` de v4 en Unichain Sepolia está desplegada y anotarla.
 - Forma final de la curva de fee (cuadrática propuesta) y valores por defecto.
-- Si la comparación "SUMO vs 2 pools normales" se calcula en el frontend o con un test/script que despliega dos pools sombra.
-- Si `SumoRouter` es propio o se usa el `V4Router`/`UniversalRouter` con hookData.

@@ -39,5 +39,6 @@ Crea los pools YES/USDC y NO/USDC con el hook SUMO, indicando el contrato del me
 - **Liquidez:** el hook es dueño de toda la liquidez de los dos pools. Un solo tipo de posición LP, con rango completo; sin rangos concentrados elegidos por el usuario.
 - **Fees:** una curva de tiempo simple con parámetros fijos por mercado. Sin oráculos de volatilidad ni fees por tamaño de trade.
 - **Resolución:** al resolverse el mercado el pool se cierra a nuevos swaps y los LPs retiran. El canje final de tokens ganadores pasa en el contrato del mercado, fuera de SUMO.
-- **Interfaz:** una demo web para depositar, hacer swap y comparar contra un LP normal. Sin app móvil ni integraciones con agregadores.
+- **Interfaz:** una sola pantalla de demo. El presentador crea la pregunta (su única transacción) y le da **Start**. A partir de ahí, bots en Node hacen los mismos trades en un par con SUMO y en un par de pools normales, y la pantalla muestra los dos lado a lado. No hay pantallas para que un usuario deposite o haga swap, ni app móvil ni integraciones con agregadores.
+- **Orden de pruebas:** todo se prueba primero en local con Foundry (tests y Anvil), incluida la demo completa con los bots. Solo después se despliega en testnet.
 - **Volumen:** pensado para demo del hackathon (un par de mercados, pocos LPs). No está optimizado en gas.

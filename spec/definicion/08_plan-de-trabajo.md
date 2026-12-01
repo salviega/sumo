@@ -35,7 +35,7 @@ Horas en Bogotá (UTC−5).
 | ~~0~~ | ~~Andamiaje~~                                           | 0,25 | Lun 30 nov, noche                      |
 | ~~1~~ | ~~Spike del rebalanceo~~ (**compuerta pasada**)                | 0,5  | Mar 1 dic, mañana                      |
 | ~~2~~ | ~~Hook completo + invariantes + piezas de demo~~    | 1    | Mar 1 dic tarde → Mié 2 dic mediodía   |
-| 3    | Demo completa en local (**compuerta de testnet**)   | 0,75 | Mié 2 dic tarde → Mié 2 dic noche      |
+| ~~3~~ | ~~Demo completa en local~~ (**compuerta pasada**)   | 0,75 | Mié 2 dic tarde → Mié 2 dic noche      |
 | 4    | Unichain Sepolia + Vercel                           | 0,25 | Jue 3 dic, mañana (hasta las 11:00 am) |
 | 5    | Entrega: README, video, envío                       | 0,25 | Jue 3 dic, tarde (envío antes de 6 pm) |
 
@@ -97,10 +97,9 @@ Horas en Bogotá (UTC−5).
 
 ---
 
-## Fase 3 — Demo completa en local (compuerta de testnet)
+## ~~Fase 3 — Demo completa en local (compuerta de testnet)~~
 
-> **Verificada en Anvil (1 dic), salvo la firma desde una wallet en el navegador.** `pnpm demo:bots` corre el guion en 44 s y reproduce `Comparison.t.sol` en dos preguntas distintas: 42.76 USDC tomados del par normal y 0 de SUMO, y LP si YES gana de 1,989.00 contra 1,858.19. Desde la API: `POST /api/demo/start` arrancó los bots y terminó en 52 s (con pausas de 1.5 s por paso). Rechazó una segunda corrida simultánea y luego la misma pregunta otra vez. La pantalla se revisó con capturas headless en 1440 y 390 px. **Falta:** que el presentador firme `Create question` desde su wallet en `localhost` y le dé Start desde el botón; con eso se tacha.
-
+> **Hecha (1 dic). Compuerta pasada: se puede ir a testnet.** El presentador firmó `Create question` desde su wallet en `localhost` y corrió la demo con el botón Start. `pnpm demo:bots` corre el guion en 44 s y reproduce `Comparison.t.sol` en dos preguntas distintas: 42.76 USDC tomados del par normal y 0 de SUMO, y LP si YES gana de 1,989.00 contra 1,858.19. Desde la API: `POST /api/demo/start` arrancó los bots y terminó en 52 s (con pausas de 1.5 s por paso). Rechazó una segunda corrida simultánea y luego la misma pregunta otra vez. La pantalla se revisó con capturas headless en 1440 y 390 px. 
 **Objetivo:** la demo entera corriendo en Anvil, tal como se va a presentar.
 
 - `DeployLocal.s.sol`: `PoolManager`, MockUSDC, hook minado con `HookMiner`, `SumoSwapRouter`, `SumoDemoFactory`, `DemoArbitrageur`.

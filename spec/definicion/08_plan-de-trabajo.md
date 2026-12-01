@@ -99,7 +99,8 @@ Horas en Bogotá (UTC−5).
 
 ## ~~Fase 3 — Demo completa en local (compuerta de testnet)~~
 
-> **Hecha (1 dic). Compuerta pasada: se puede ir a testnet.** El presentador firmó `Create question` desde su wallet en `localhost` y corrió la demo con el botón Start. `pnpm demo:bots` corre el guion en 44 s y reproduce `Comparison.t.sol` en dos preguntas distintas: 42.76 USDC tomados del par normal y 0 de SUMO, y LP si YES gana de 1,989.00 contra 1,858.19. Desde la API: `POST /api/demo/start` arrancó los bots y terminó en 52 s (con pausas de 1.5 s por paso). Rechazó una segunda corrida simultánea y luego la misma pregunta otra vez. La pantalla se revisó con capturas headless en 1440 y 390 px. 
+> **Hecha (1 dic). Compuerta pasada: se puede ir a testnet.** El presentador firmó `Create question` desde su wallet en `localhost` y corrió la demo con el botón Start. `pnpm demo:bots` corre el guion en 44 s y reproduce `Comparison.t.sol` en dos preguntas distintas: 42.76 USDC tomados del par normal y 0 de SUMO, y LP si YES gana de 1,989.00 contra 1,858.19. Desde la API: `POST /api/demo/start` arrancó los bots y terminó en 52 s (con pausas de 1.5 s por paso). Rechazó una segunda corrida simultánea y luego la misma pregunta otra vez. La pantalla se revisó con capturas headless en 1440 y 390 px.
+
 **Objetivo:** la demo entera corriendo en Anvil, tal como se va a presentar.
 
 - `DeployLocal.s.sol`: `PoolManager`, MockUSDC, hook minado con `HookMiner`, `SumoSwapRouter`, `SumoDemoFactory`, `DemoArbitrageur`.

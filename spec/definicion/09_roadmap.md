@@ -1,7 +1,7 @@
 # 09 — Roadmap
 
 > **Alcance de este documento:** lo que el proyecto **no** hace en esta versión y sí debería hacer después — qué, por qué, qué exige construir. **No es una promesa; es una lista ordenada de las siguientes apuestas.**
-> **Depende de:** [04 — Diseño de la solución](./04_diseno-de-solucion.md) · [05 — Stack y arquitectura](./05_stack-y-arquitectura.md) · [07 — Plan de trabajo](./08_plan-de-trabajo.md)
+> **Depende de:** [04 — Diseño de la solución](./04_diseno-de-solucion.md) · [05 — Stack y arquitectura](./05_stack-y-arquitectura.md) · [08 — Plan de trabajo](./08_plan-de-trabajo.md)
 
 ---
 
@@ -14,8 +14,8 @@ La primera versión deja limitaciones honestas, escritas en el [04](./04_diseno-
 3. **Liquidez full range administrada por el hook.** Eficiente en capital solo cerca de 0.50; desperdicia liquidez en precios extremos. _Motivo: simplicidad del rebalanceo._
 4. **Fee solo por tiempo.** No reacciona a volatilidad, a tamaño del trade ni a quién opera. _Motivo: tiempo y cero dependencias externas._
 5. **Sin auditoría, sin optimización de gas, solo testnet.** _Motivo: hackathon de 3 días._
-6. **Comparación "vs plain LP" calculada en el frontend.** No es verificable on-chain. _Motivo: tiempo._
-7. **Mecánica del rebalanceo sujeta a la compuerta del 08.** Si se terminó con `rebalance()` en el router, cualquier swap que no pase por `SumoRouter` deja el par desalineado hasta el siguiente. _Motivo: limitación técnica, no decisión de producto._
+6. **Web solo para la demo.** No hay pantallas para que un LP o un trader real deposite, haga swap o vea su posición; esos flujos existen solo en los contratos y en los tests. _Motivo: el foco del Hookathon son los pools y el hook._
+7. **Mecánica del rebalanceo sujeta a la compuerta del 08.** Si se terminó con `rebalance()` en el router, cualquier swap que no pase por `SumoSwapRouter` deja el par desalineado hasta el siguiente. _Motivo: limitación técnica, no decisión de producto._
 
 ---
 
@@ -77,9 +77,9 @@ Parte de la fee va al creador o al protocolo del mercado, para incentivar que re
 
 Auditoría externa, optimización de gas del rebalanceo, límites de exposición por mercado, pruebas con fork de mainnet. **Tamaño:** 3–6 semanas + costo de auditoría.
 
-### 5b. Rebalanceo verificable on-chain y analítica
+### 5b. App para LPs y traders, y analítica
 
-Contabilidad on-chain del "vs plain LP" (pool sombra o fórmula en el hook) y un indexer (Ponder / The Graph) para historia de mercados. **Tamaño:** 1–2 semanas.
+Las pantallas que la demo no tiene: lista de mercados, depositar, hacer swap, ver la posición y retirar, más un indexer (Ponder / The Graph) para la historia de mercados. La comparación contra un par normal ya es on-chain desde la demo. **Tamaño:** 1–2 semanas.
 
 ---
 

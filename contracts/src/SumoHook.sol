@@ -20,6 +20,8 @@ import {StateLibrary} from "@uniswap/v4-core/src/libraries/StateLibrary.sol";
 import {TransientStateLibrary} from "@uniswap/v4-core/src/libraries/TransientStateLibrary.sol";
 import {TickMath} from "@uniswap/v4-core/src/libraries/TickMath.sol";
 import {SqrtPriceMath} from "@uniswap/v4-core/src/libraries/SqrtPriceMath.sol";
+import {FullMath} from "@uniswap/v4-core/src/libraries/FullMath.sol";
+import {FixedPoint128} from "@uniswap/v4-core/src/libraries/FixedPoint128.sol";
 import {LiquidityAmounts} from "@uniswap/v4-periphery/src/libraries/LiquidityAmounts.sol";
 
 import {IBinaryMarket} from "./interfaces/IBinaryMarket.sol";
@@ -212,6 +214,9 @@ contract SumoHook is BaseHook, IUnlockCallback {
         internal
         returns (uint256 shares)
     {
+        // Collect fees first, so the price of a share includes them.
+        _modify(pair, true, 0);
+        _modify(pair, false, 0);
         uint256 supply = pair.shares.totalSupply();
         // Rounds down: the new LP never gets more than what it brings.
         shares = supply == 0 ? amount : amount * supply / _value(pair);
@@ -508,6 +513,12 @@ contract SumoHook is BaseHook, IUnlockCallback {
         state.swapCount = pair.swapCount;
     }
 
+    /// @notice Tokens the pair holds outside the pools.
+    function idleBalances(IBinaryMarket market) external view returns (uint256 usdc, uint256 yes, uint256 no) {
+        Pair storage pair = _pair(market);
+        return (pair.idleUsdc, pair.idleYes, pair.idleNo);
+    }
+
     function poolKeys(IBinaryMarket market) external view returns (PoolKey memory yesKey, PoolKey memory noKey) {
         Pair storage pair = _pair(market);
         return (pair.yesKey, pair.noKey);
@@ -526,8 +537,8 @@ contract SumoHook is BaseHook, IUnlockCallback {
         return usdc + yes * _price(pair.yesKey) / ONE + no * _price(pair.noKey) / ONE;
     }
 
-    /// @dev Everything the pair owns: tokens behind its liquidity plus idle
-    /// balances. Uncollected fees are left out until the next collection.
+    /// @dev Everything the pair owns: tokens behind its liquidity, fees not
+    /// collected yet, and idle balances.
     function _holdings(Pair storage pair) internal view returns (uint256 usdc, uint256 yes, uint256 no) {
         (uint256 usdcInYes, uint256 yesInPool) = _amounts(pair.yesKey, pair.yesLiquidity);
         (uint256 usdcInNo, uint256 noInPool) = _amounts(pair.noKey, pair.noLiquidity);
@@ -542,11 +553,22 @@ contract SumoHook is BaseHook, IUnlockCallback {
         returns (uint256 usdcAmount, uint256 outcomeAmount)
     {
         if (liquidity == 0) return (0, 0);
-        (uint160 sqrtPriceX96,,,) = poolManager.getSlot0(key.toId());
-        uint160 sqrtLower = TickMath.getSqrtPriceAtTick(TickMath.minUsableTick(TICK_SPACING));
-        uint160 sqrtUpper = TickMath.getSqrtPriceAtTick(TickMath.maxUsableTick(TICK_SPACING));
-        uint256 amount0 = SqrtPriceMath.getAmount0Delta(sqrtPriceX96, sqrtUpper, liquidity, false);
-        uint256 amount1 = SqrtPriceMath.getAmount1Delta(sqrtLower, sqrtPriceX96, liquidity, false);
+        PoolId id = key.toId();
+        (uint160 sqrtPriceX96,,,) = poolManager.getSlot0(id);
+        int24 tickLower = TickMath.minUsableTick(TICK_SPACING);
+        int24 tickUpper = TickMath.maxUsableTick(TICK_SPACING);
+        uint256 amount0 =
+            SqrtPriceMath.getAmount0Delta(sqrtPriceX96, TickMath.getSqrtPriceAtTick(tickUpper), liquidity, false);
+        uint256 amount1 =
+            SqrtPriceMath.getAmount1Delta(TickMath.getSqrtPriceAtTick(tickLower), sqrtPriceX96, liquidity, false);
+
+        (, uint256 last0, uint256 last1) =
+            poolManager.getPositionInfo(id, address(this), tickLower, tickUpper, bytes32(0));
+        (uint256 inside0, uint256 inside1) = poolManager.getFeeGrowthInside(id, tickLower, tickUpper);
+        unchecked {
+            amount0 += FullMath.mulDiv(inside0 - last0, liquidity, FixedPoint128.Q128);
+            amount1 += FullMath.mulDiv(inside1 - last1, liquidity, FixedPoint128.Q128);
+        }
         (outcomeAmount, usdcAmount) = _outcomeIsToken0(key) ? (amount0, amount1) : (amount1, amount0);
     }
 

@@ -14,5 +14,10 @@
     "@types/node": "^22.20.7",
     "tsx": "^4.23.15",
     "typescript": "^5.9.3"
+  },
+  "exports": {
+    "./artifacts": "./src/artifacts.ts",
+    "./run": "./src/run.ts",
+    "./guion": "./src/guion.ts"
   }
 }

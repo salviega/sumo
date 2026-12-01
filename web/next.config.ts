@@ -1,7 +1,8 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
+  // The bots package ships TypeScript; the demo route and screen import it.
+  transpilePackages: ["bots"],
   cacheComponents: true,
   partialPrefetching: true,
   turbopack: {

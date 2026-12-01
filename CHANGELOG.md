@@ -59,6 +59,16 @@ Evidence conventions:
   1,893.61 USDC, and 1,989.32 vs 1,858.19 if YES resolves.
 - `pnpm test:invariant` (10,000 runs) and `pnpm coverage` (fails under 90%
   line coverage on `SumoHook.sol` and `FeeCurve.sol`).
+- Local demo: `DeployLocal.s.sol` deploys a v4 PoolManager and SUMO on Anvil
+  (`pnpm deploy:local`), `pnpm abi:sync` turns the addresses and ABIs into
+  typed modules, and `pnpm demo:local` brings up Anvil, the deploy and the web.
+- Demo bots (`pnpm demo:bots`): an informed bot, a noise bot and a keeper run
+  the pitch script on both pairs. On Anvil a run takes 44 s and gives the same
+  numbers as `Comparison.t.sol`.
+- Demo screen: create the question (the only signature), press Start, and
+  watch SUMO and the plain pools side by side: YES + NO, what arbitrage took
+  and the LP value if YES resolves, plus every trade. `POST /api/demo/start`
+  runs the bots once per question and one question at a time.
 - Web base with the SUMO brand tokens and fonts, and wallet connection for
   Anvil and Unichain Sepolia.
 - CI on pull requests: contract format, build and tests; web lint, typecheck

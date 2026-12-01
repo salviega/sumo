@@ -99,10 +99,12 @@ Horas en Bogotá (UTC−5).
 
 ## Fase 3 — Demo completa en local (compuerta de testnet)
 
+> **Verificada en Anvil (1 dic), salvo la firma desde una wallet en el navegador.** `pnpm demo:bots` corre el guion en 44 s y reproduce `Comparison.t.sol` en dos preguntas distintas: 42.76 USDC tomados del par normal y 0 de SUMO, y LP si YES gana de 1,989.00 contra 1,858.19. Desde la API: `POST /api/demo/start` arrancó los bots y terminó en 52 s (con pausas de 1.5 s por paso). Rechazó una segunda corrida simultánea y luego la misma pregunta otra vez. La pantalla se revisó con capturas headless en 1440 y 390 px. **Falta:** que el presentador firme `Create question` desde su wallet en `localhost` y le dé Start desde el botón; con eso se tacha.
+
 **Objetivo:** la demo entera corriendo en Anvil, tal como se va a presentar.
 
 - `DeployLocal.s.sol`: `PoolManager`, MockUSDC, hook minado con `HookMiner`, `SumoSwapRouter`, `SumoDemoFactory`, `DemoArbitrageur`.
-- `abi:sync` → `web/lib/deployments/31337.json`.
+- `abi:sync` → `bots/src/generated/` (ABIs y direcciones de 31337).
 - `bots/`: guion determinista (ruido → noticia 0.50 → 0.95 → ruido), bots informado, de ruido y arbitrajista; `run.ts` compartido por la CLI (`pnpm demo:bots`) y la ruta.
 - `web/`: pantalla Demo (04 §5) con los estados del 07 §7; ruta `/api/demo/start` (una vez por pregunta, una a la vez).
 - `pnpm demo:local` levanta todo con un comando.

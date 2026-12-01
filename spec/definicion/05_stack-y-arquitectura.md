@@ -1,149 +1,210 @@
 # 05 — Stack y arquitectura
 
 > **Alcance de este documento:** cómo se construye — decisiones técnicas, arquitectura, dónde vive el estado, permisos, costos y riesgos. **No repite el diseño de producto.**
-> **Depende de:** [04 — Diseño de la solución](./04_diseno-de-solucion.md)[ · 03 — Bounties](./03_bounties.md)
->
-> <!-- Borra la referencia al 03 si no existe. Este documento es el más
->      específico del stack real — a diferencia del 04, aquí SÍ se nombra la
->      tecnología concreta cuando la decisión ya está tomada (el inventario
->      exhaustivo con versiones va en el 06). -->
+> **Depende de:** [04 — Diseño de la solución](./04_diseno-de-solucion.md) · [03 — Bounties](./03_bounties.md)
 
 ---
 
 ## 1. Decisiones
 
-<!-- Una tabla, no prosa: decisión | qué se elige | qué se descarta | por qué.
-     El "por qué" es lo que hace esto útil dentro de tres días cuando alguien
-     (tú) se pregunte "¿por qué no usamos X?" — la respuesta ya está escrita
-     y no hay que reconstruirla de memoria. -->
-
-| Decisión | Se elige | Se descarta | Por qué |
-| -------- | -------- | ------------ | ------- |
-| _Decisión_ | _elección_ | _alternativa_ | _motivo_ |
+| Decisión                | Se elige                                                                                      | Se descarta                               | Por qué                                                                                                                                       |
+| ----------------------- | --------------------------------------------------------------------------------------------- | ----------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| Protocolo AMM           | Uniswap v4 con hook                                                                           | v3, AMM propio                            | Es el requisito del Hookathon; v4 da hooks, flash accounting y fees dinámicas nativas.                                                        |
+| Mecánica del rebalanceo | **Propuesta:** hook dueño de la liquidez; en `afterSwap` reajusta el pool hermano a `1 − p`   | Curva propia con `BeforeSwapDelta`        | Reutiliza la curva de v4 (menos matemática propia que auditar) y se puede probar por partes. _Pendiente de confirmar con un spike (ver §11)._ |
+| Liquidez                | Full range, solo el hook la agrega (`beforeAddLiquidity` revierte si el sender no es el hook) | Rangos concentrados por LP                | El hook necesita controlar todo el inventario para reajustar.                                                                                 |
+| Shares del LP           | ERC-20 por mercado emitido por el hook                                                        | ERC-721 por posición (estilo v3)          | Una sola posición fungible por par; más simple de calcular y mostrar.                                                                         |
+| Fee                     | Fee dinámica de v4 (`DYNAMIC_FEE_FLAG`), calculada en `beforeSwap` por tiempo                 | Fee fija por pool; oráculo de volatilidad | Cierra el problema 3 del 01 sin dependencias externas.                                                                                        |
+| Contrato del mercado    | **Mock** `MockBinaryMarket` con `split`/`merge`/`resolve` + interfaz `IBinaryMarket`          | Seer real en Unichain Sepolia             | No dependemos de que Seer esté desplegado allí; la interfaz deja conectar Seer después.                                                       |
+| Colateral               | `MockUSDC` (ERC-20, 6 decimales)                                                              | USDC de testnet                           | Mint libre para la demo.                                                                                                                      |
+| Red                     | Unichain Sepolia                                                                              | Sepolia, Base Sepolia                     | Las pools de la demo corren ahí; v4 desplegado. No se reclama como integración.                                                               |
+| Framework de contratos  | Foundry + v4-template (`v4-core`, `v4-periphery`)                                             | Hardhat                                   | Estándar en UHI; tests rápidos y fuzzing.                                                                                                     |
+| Frontend                | Next.js + wagmi + viem + RainbowKit                                                           | Reusar el mock HTML                       | El mock no firma transacciones; esto sí. Se mantiene el brand del deck.                                                                       |
+| Datos históricos        | Lectura de eventos con viem (`getLogs`)                                                       | Subgraph / indexer                        | Pocos mercados y poco volumen; un indexer es tiempo que no tenemos.                                                                           |
+| Hosting frontend        | Vercel                                                                                        | Servidor propio                           | Gratis y deploy en un comando.                                                                                                                |
 
 ---
 
 ## 2. Arquitectura
 
-<!-- Un diagrama (ASCII está bien) de qué corre dónde y cómo se hablan las
-     piezas. Incluye una frase de "cómo se hablan" y otra de "qué NO habla
-     con qué" — el segundo punto suele ser tan importante como el primero
-     para demostrar que los límites de seguridad/permiso son reales. -->
-
 ```
-_diagrama de arquitectura_
+                 ┌──────────────────────────┐
+   Wallet ──────▶│  Frontend (Next.js)      │
+   (LP/Trader)   │  wagmi + viem            │
+                 └──────┬───────────┬───────┘
+          firma tx      │           │  lectura (eth_call, getLogs)
+                        ▼           ▼
+   ─────────────────────── Unichain Sepolia ───────────────────────
+                 ┌──────────────────────────┐
+                 │  SumoRouter (periphery)  │  deposit / withdraw / swap
+                 └──────┬───────────────────┘
+                        │ unlock()
+                        ▼
+                 ┌──────────────────────────┐     ┌──────────────────┐
+                 │  PoolManager (v4)        │◀───▶│  SumoHook        │
+                 │  ├─ pool YES/USDC        │hooks│  - fee dinámica  │
+                 │  └─ pool NO/USDC         │     │  - rebalanceo    │
+                 └──────────────────────────┘     │  - shares ERC-20 │
+                                                  └────────┬─────────┘
+                                                           │ split / merge
+                                                           ▼
+                                                  ┌──────────────────┐
+                                                  │ MockBinaryMarket │
+                                                  │ (YES, NO, USDC)  │
+                                                  └──────────────────┘
 ```
 
-**Cómo se hablan:** _—_
+**Cómo se hablan:** el usuario firma contra `SumoRouter`, que abre `unlock()` en el `PoolManager`. El `PoolManager` llama a `SumoHook` en `beforeSwap` (fee) y `afterSwap` (rebalanceo). Dentro del mismo `unlock`, el hook modifica la liquidez del pool hermano, llama a `split`/`merge` del mercado y liquida deltas. Todo en una transacción.
 
-**Qué no habla con qué:** _—_
+**Qué no habla con qué:**
+
+- El frontend nunca escribe estado propio: no hay backend ni base de datos.
+- Nadie agrega liquidez directo al `PoolManager` en pools SUMO: el hook lo bloquea en `beforeAddLiquidity`.
+- El hook no consulta oráculos externos; la fee solo depende de `block.timestamp`.
+- Solo el hook llama a `split`/`merge` con el inventario del par.
 
 ---
 
 ## 3. Estructura del proyecto
 
-<!-- El árbol de carpetas real (o el que planeas). Si es un monorepo, explica
-     en una frase por qué esa división. -->
+```
+sumo/
+├── contracts/                # Foundry
+│   ├── src/
+│   │   ├── SumoHook.sol
+│   │   ├── SumoRouter.sol
+│   │   ├── libraries/FeeCurve.sol
+│   │   ├── interfaces/IBinaryMarket.sol
+│   │   └── mocks/{MockBinaryMarket,MockUSDC}.sol
+│   ├── test/
+│   │   ├── SumoHook.t.sol          # flujos
+│   │   ├── Invariants.t.sol        # YES+NO=1, solvencia
+│   │   ├── FeeCurve.t.sol
+│   │   └── Comparison.t.sol        # SUMO vs 2 pools normales
+│   └── script/Deploy.s.sol
+├── web/                      # Next.js
+│   ├── app/{markets,market/[id],position}/
+│   └── lib/{contracts,abi}/
+└── README.md                 # "No partner integrations"
+```
 
-```
-_árbol de carpetas_
-```
+Monorepo simple: los ABIs y direcciones desplegadas se copian de `contracts/` a `web/lib` en el deploy.
 
 ---
 
 ## 4. Dónde vive el estado
 
-<!-- Adapta el título a tu caso: puede ser "Base de datos" (si tienes una),
-     "Dónde vive el estado" (si es un sistema distribuido/onchain sin base de
-     datos propia), o algo distinto. Una tabla de "qué dato, dónde vive,
-     cómo se lee" suele ser más útil que un esquema completo aquí — el
-     esquema exacto puede vivir en el código o en un ORM/migraciones. -->
+No hay base de datos. Todo vive on-chain.
 
-| Dato | Fuente de verdad | Cómo se lee |
-| ---- | ------------------ | ------------ |
-| _dato_ | _dónde vive_ | _cómo se consulta_ |
-
----
-
-## 5. [Nombra aquí la regla que no puede fallar]
-
-<!-- Dale un nombre real a esta sección, no la dejes como "regla crítica" -
-     en Moor era "Solo la Ledger mueve capital, y la posición no se deshace
-     sola"; en tu proyecto puede ser "Nadie ve el dato de otro usuario" o
-     "El inventario nunca queda negativo". Todo proyecto tiene AL MENOS una
-     de estas: identifícala explícitamente y di cómo se garantiza (no "se
-     valida en el frontend" — eso no es una garantía) y cómo se verifica con
-     una prueba que intente romperla. -->
-
-_El invariante del sistema y cómo se garantiza, no en el frontend sino donde
-de verdad no se puede evadir._
-
-**Cómo se verifica:** _la prueba que intenta romperlo, y qué se espera que
-pase._
+| Dato                                                                       | Fuente de verdad                                                      | Cómo se lee                             |
+| -------------------------------------------------------------------------- | --------------------------------------------------------------------- | --------------------------------------- |
+| Precios YES/NO                                                             | `PoolManager` (`sqrtPriceX96` de cada pool)                           | `StateLibrary.getSlot0` vía `eth_call`  |
+| Registro del par (tokens, pools, mercado, `resolutionTime`, params de fee) | Storage de `SumoHook`                                                 | getter `markets(marketId)`              |
+| Inventario del par                                                         | Liquidez en `PoolManager` + saldos del hook                           | getter `inventory(marketId)`            |
+| Shares del LP                                                              | ERC-20 de shares en `SumoHook`                                        | `balanceOf`                             |
+| Fees acumuladas                                                            | Dentro de la liquidez (se autocapitalizan)                            | Derivado de `inventory` / `totalShares` |
+| Historia de rebalanceos y swaps                                            | Eventos `Rebalanced`, `Swap`, `Deposit`, `Withdraw`                   | `getLogs` desde el frontend             |
+| Comparación vs 2 pools normales                                            | Calculada en el frontend con el historial de precios                  | Fórmula de IL sobre eventos             |
+| Estado del mercado (Activo/Cerrado/Resuelto)                               | `block.timestamp` vs `resolutionTime` + `MockBinaryMarket.resolved()` | getter `status(marketId)`               |
 
 ---
 
-## 6. [Nombra aquí el cálculo o consulta central]
+## 5. YES + NO = 1 al final de cada swap, y el LP nunca puede sacar más de lo que es suyo
 
-<!-- Si tu proyecto tiene una búsqueda, un cálculo o una derivación que es EL
-     corazón técnico (una búsqueda por cercanía geográfica, un cálculo de
-     precio, un estado derivado de eventos), documéntalo aquí con las
-     entradas, la fórmula/algoritmo y de dónde sale cada entrada. Si no hay
-     tal cosa, borra esta sección. -->
+**Invariante 1 (precio del par):** al terminar `afterSwap`, `|pYes + pNo − 1| ≤ ε` (ε = 1 tick de tolerancia). Se garantiza en el contrato: `afterSwap` calcula el precio objetivo del pool hermano, lo reajusta y al final hace `require`. Si no se cumple, revierte todo el swap.
 
-_Cómo se resuelve la operación central del sistema._
+**Invariante 2 (solvencia):** el valor que el hook puede devolver (liquidez de ambos pools + saldos de YES, NO y USDC) es siempre ≥ lo que suman las shares emitidas. Se garantiza porque solo el hook mueve liquidez, las shares se emiten y queman en proporción exacta al inventario, y todos los deltas se liquidan antes de cerrar el `unlock` (si no, el `PoolManager` revierte).
+
+**Invariante 3 (acceso):** nadie fuera del hook agrega liquidez a pools SUMO. `beforeAddLiquidity` revierte si `sender != address(this)`.
+
+**Cómo se verifica:**
+
+- Test de invariantes de Foundry con un handler que hace swaps aleatorios (YES/NO, compra/venta, montos), depósitos y retiros de varios LPs. Tras cada llamada: comprueba invariante 1 y 2. Se espera 0 violaciones en ≥ 10,000 corridas.
+- Test que intenta `modifyLiquidity` directo al `PoolManager` en un pool SUMO: se espera revert.
+- Test que intenta retirar más shares de las que se tienen, o retirar dos veces: se espera revert.
+- Test que intenta swap después de `resolutionTime`: se espera revert.
+
+---
+
+## 6. Rebalanceo en `afterSwap` y fee por tiempo
+
+**Rebalanceo** (se dispara tras un swap en el pool A; B es el hermano):
+
+1. Leer el nuevo precio de A: `pA`. Objetivo de B: `pB* = 1 − pA`.
+2. Quitar toda la liquidez del hook en B (`modifyLiquidity` negativo).
+3. Con liquidez 0, hacer un swap de monto mínimo en B con `sqrtPriceLimitX96 = sqrt(pB*)`: el precio salta al objetivo sin intercambiar tokens.
+4. Calcular cuánto YES/NO/USDC hace falta para re-agregar liquidez full range a `pB*` con el valor del inventario.
+5. Ajustar inventario: si sobran pares YES+NO → `merge` a USDC; si faltan → `split` de USDC.
+6. Re-agregar liquidez en B.
+7. Liquidar deltas (`settle`/`take`) y emitir `Rebalanced(marketId, pA, pB*, deltas)`.
+   Entradas: `sqrtPriceX96` de A (del `PoolManager`), inventario del hook (storage + saldos), parámetros del mercado (storage).
+
+**Fee** (en `beforeSwap`, devuelta con `OVERRIDE_FEE_FLAG`):
+
+```
+t = resolutionTime − block.timestamp
+si t ≥ rampStart:   fee = baseFee
+si 0 < t < rampStart: fee = baseFee + (maxFee − baseFee) · (1 − t / rampStart)²
+si t ≤ 0:           swap revierte (mercado cerrado)
+```
+
+Curva cuadrática propuesta: casi plana al inicio de la rampa y empinada al final. Valores por defecto propuestos: `baseFee = 0.3%`, `maxFee = 5%`, `rampStart = 7 días`.
 
 ---
 
 ## 7. Autenticación y permisos
 
-<!-- Quién puede leer y escribir qué, y DÓNDE se hace cumplir (nunca solo
-     "en un componente" — eso no es enforcement). Una tabla por cada
-     "superficie" de permisos si hay más de una (por ejemplo: la API, la base
-     de datos, un contrato). -->
+Autenticación = la wallet que firma. Sin cuentas ni sesiones.
 
-| Quién | Puede | No puede |
-| ----- | ----- | -------- |
-| _rol/actor_ | _acciones_ | _lo prohibido_ |
+**Superficie: contratos**
+
+| Quién                | Puede                                                                | No puede                                                     |
+| -------------------- | -------------------------------------------------------------------- | ------------------------------------------------------------ |
+| Cualquiera (creador) | `createMarket` con un `IBinaryMarket` aún no registrado y sus params | Registrar el mismo mercado dos veces; cambiar params después |
+| LP                   | `deposit`, `withdraw` de sus propias shares                          | Agregar liquidez directo al pool; retirar shares ajenas      |
+| Trader               | Swap en estado Activo                                                | Swap en Cerrado/Resuelto                                     |
+| `PoolManager`        | Llamar callbacks del hook (`onlyPoolManager`)                        | —                                                            |
+| `SumoHook`           | Modificar liquidez de sus pools; `split`/`merge`                     | —                                                            |
+| Owner del hook       | Nada sobre fondos ni params (sin admin keys)                         | Pausar, mover fondos, cambiar fees                           |
+
+**Superficie: frontend** — solo lee y arma transacciones; no tiene permisos propios.
 
 ---
 
 ## 8. Trabajos automáticos
 
-<!-- Qué corre solo, cada cuánto, y qué pasa si falla — cron jobs, workers,
-     agentes, listeners de eventos. Si no hay ninguno, borra esta sección. -->
-
-| Proceso | Cada cuánto | Qué hace | Si falla |
-| ------- | ----------- | -------- | -------- |
-| _proceso_ | _cadencia_ | _qué hace_ | _consecuencia_ |
+No hay. El rebalanceo corre dentro de cada swap y el cambio de estado a Cerrado depende de `block.timestamp`. Para la demo, un script de Foundry (`script/Demo.s.sol`) simula "llega una noticia" con swaps grandes, corrido a mano.
 
 ---
 
 ## 9. Costos
 
-<!-- Qué cuesta correr esto durante el hackathon y qué cuesta a partir de qué
-     volumen deja de ser gratis. Útil para no descubrir a mitad de la demo
-     que algo dejó de ser gratuito. -->
-
-| Concepto | Costo | Nota |
-| -------- | ----- | ---- |
-| _servicio_ | _$/gratis_ | _condición_ |
+| Concepto                | Costo  | Nota                                                                     |
+| ----------------------- | ------ | ------------------------------------------------------------------------ |
+| Gas en Unichain Sepolia | Gratis | ETH de faucet.                                                           |
+| RPC                     | Gratis | Endpoint público o tier gratis de un proveedor; suficiente para la demo. |
+| Vercel                  | Gratis | Tier Hobby.                                                              |
+| Tokens de prueba        | Gratis | `MockUSDC` con mint libre.                                               |
+| Dominio                 | $0     | Se usa el de Vercel.                                                     |
 
 ---
 
 ## 10. Riesgos técnicos
 
-<!-- Ordenados por cuánto daño hacen si se materializan. Cada uno con un
-     plan B explícito, no solo "esperamos que funcione". Esta tabla es la
-     que alimenta la sección de riesgos del 07 (con fechas de cuándo se sabe
-     cada uno). -->
-
-| Riesgo | Qué pasa | Qué se hace |
-| ------ | -------- | ------------ |
-| _riesgo_ | _consecuencia_ | _mitigación / plan B_ |
+| Riesgo                                                                                                                 | Qué pasa                                  | Qué se hace                                                                                                                                                                                                    |
+| ---------------------------------------------------------------------------------------------------------------------- | ----------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| El rebalanceo en `afterSwap` choca con el `PoolManager` (reentrada, swap anidado sobre otro pool, deltas sin liquidar) | El núcleo no funciona                     | Spike el lunes/martes. Plan B: rebalanceo en `beforeSwap` del siguiente swap, o curva propia con `BeforeSwapDelta`. Plan C: rebalanceo vía función `rebalance()` llamada por el router justo después del swap. |
+| Redondeo de `sqrtPriceX96` rompe `pYes + pNo = 1`                                                                      | Swaps revierten                           | Tolerancia ε de 1 tick; tests con fuzzing en precios extremos (0.01, 0.99).                                                                                                                                    |
+| Gas del rebalanceo demasiado alto                                                                                      | Swaps caros o fallan por límite de bloque | En testnet no importa; documentarlo como trabajo futuro.                                                                                                                                                       |
+| Precios cerca de 0 o 1 (liquidez full range casi vacía en un lado)                                                     | Split/merge con montos degenerados        | Limitar precio a [0.01, 0.99] y revertir afuera.                                                                                                                                                               |
+| Unichain Sepolia inestable o faucet seco el día de la entrega                                                          | No hay demo en vivo                       | Demo grabada + tests en Foundry + fork local con Anvil.                                                                                                                                                        |
+| No da tiempo para el frontend real                                                                                     | Se pierde puntaje de funcionalidad/pitch  | Usar el mock HTML existente conectado a lecturas on-chain, o entregar solo tests + scripts (el Hookathon acepta "tests o frontend").                                                                           |
 
 ---
 
 ## 11. Pendientes
 
-- _—_
+- **Confirmar la mecánica del rebalanceo** con un spike en Foundry antes de escribir el resto del hook.
+- Confirmar que la dirección del `PoolManager` de v4 en Unichain Sepolia está desplegada y anotarla.
+- Forma final de la curva de fee (cuadrática propuesta) y valores por defecto.
+- Si la comparación "SUMO vs 2 pools normales" se calcula en el frontend o con un test/script que despliega dos pools sombra.
+- Si `SumoRouter` es propio o se usa el `V4Router`/`UniversalRouter` con hookData.

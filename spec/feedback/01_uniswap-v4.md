@@ -32,12 +32,28 @@ Stack en uso: `v4-template` @ `1fbf955`, `uniswap-hooks` @ `e59fe72` (v1.1.0, tr
 
 ---
 
+### 2026-12-01 — El evento `Swap` dice "delta del pool" pero emite el delta de quien hace el swap
+
+**Documentado / prometido:** en `IPoolManager.sol`, la natspec del evento `Swap` dice que `amount0` y `amount1` son "the delta of the currency0/1 balance of the pool".
+
+**Encontrado:** `PoolManager._swap` emite el `BalanceDelta` que devuelve `Pool.swap`, que es el delta de quien hace el swap: negativo es lo que paga y positivo lo que recibe. Visto desde el pool, el signo sería el opuesto.
+
+**Evidencia:** `contracts/lib/uniswap-hooks/lib/v4-core/src/interfaces/IPoolManager.sol:85-86` frente a `src/PoolManager.sol:241` (`emit Swap(id, msg.sender, delta.amount0(), delta.amount1(), ...)`). En la demo, el feed de trades (`web/src/components/use-demo.ts`) solo muestra montos correctos tratando el negativo como lo pagado.
+
+**Impacto en el proyecto:** ninguno, porque se verificó en el código antes de escribir el feed. Si nos hubiéramos guiado por la natspec, la pantalla habría mostrado compras como ventas.
+
+**Reportado:** pendiente.
+
+---
+
 ## Resumen
 
 | # | Área | Se documentaba | Se encontró | Severidad | Reportado |
 | - | ---- | --------------- | ----------- | --------- | --------- |
 | 1 | Hooks | Ciclo de vida de callbacks, sin el caso del hook como caller | `noSelfCall` salta los callbacks propios | Nota | Pendiente |
+| 2 | Eventos | `Swap` lleva el delta del pool | Lleva el delta de quien hace el swap (signo opuesto) | Baja | Pendiente |
 
 ## Reportes abiertos
 
 - [ ] Sugerir en la guía de hooks una nota sobre `noSelfCall`.
+- [ ] Proponer corregir la natspec de `IPoolManager.Swap` (amount0/amount1 son deltas de quien hace el swap).

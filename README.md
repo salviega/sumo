@@ -9,7 +9,9 @@ Built for the **UHI Hookathon** (Uniswap Hook Incubator, cohort UHI 11).
 
 **No partner integrations.**
 
-**Status:** Phase 4, deploy to Unichain Sepolia and Vercel (see the [work plan](./spec/definicion/08_plan-de-trabajo.md)).
+**Live demo:** https://sumo-five-kappa.vercel.app (Unichain Sepolia)
+
+**Status:** Phase 5, submission (see the [work plan](./spec/definicion/08_plan-de-trabajo.md)).
 
 ## How it works
 

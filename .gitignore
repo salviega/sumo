@@ -17,7 +17,7 @@ out/
 # Testnet broadcasts are committed as deploy evidence; local (Anvil) ones are not.
 cache/
 out/
-broadcast/*/31337/
+**/broadcast/*/31337/
 
 # --- Env y secretos ---
 .env

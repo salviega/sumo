@@ -77,7 +77,9 @@ export async function POST(request: Request) {
   runs.set(key, "running");
   after(async () => {
     try {
-      await runDemo({ chainId, rpcUrl, questionId, mnemonic, stepDelayMs: 1500 });
+      // On Anvil blocks come instantly, so pause to let the presenter talk;
+      // on a public network each transaction already takes about a second.
+      await runDemo({ chainId, rpcUrl, questionId, mnemonic, stepDelayMs: chainId === 31337 ? 1500 : 0 });
       runs.set(key, "done");
     } catch (error) {
       console.error(`demo run ${key} failed`, error);

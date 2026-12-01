@@ -8,7 +8,7 @@ import {
   type Hash,
   type PublicClient,
 } from "viem";
-import { mnemonicToAccount } from "viem/accounts";
+import { mnemonicToAccount, nonceManager } from "viem/accounts";
 import { anvil, unichainSepolia } from "viem/chains";
 
 import {
@@ -62,6 +62,11 @@ type PoolKey = {
   hooks: Address;
 };
 
+// Fixed gas limits instead of estimates: an estimate made on a node that
+// hasn't seen our previous trade can come out too low (a SUMO swap also pays
+// for the rebalance; an arbitrage pays for its search and four swaps).
+const GAS = { token: 120_000n, swap: 1_500_000n, arbitrage: 2_500_000n } as const;
+
 const chains: Record<number, Chain> = { [anvil.id]: anvil, [unichainSepolia.id]: unichainSepolia };
 
 export async function runDemo(options: RunOptions): Promise<DemoSummary> {
@@ -73,34 +78,56 @@ export async function runDemo(options: RunOptions): Promise<DemoSummary> {
   // Blocks are 1s on Anvil and Unichain; viem polls every 4s by default.
   const publicClient = createPublicClient({ chain, transport, pollingInterval: 250 }) as PublicClient;
   const mnemonic = options.mnemonic ?? ANVIL_MNEMONIC;
+  // Public RPCs sit behind load balancers whose nodes can lag a block, so
+  // each bot counts its own nonces instead of asking for them every time.
   const wallet = (index: number) =>
-    createWalletClient({ chain, transport, account: mnemonicToAccount(mnemonic, { addressIndex: index }) });
+    createWalletClient({
+      chain,
+      transport,
+      account: { ...mnemonicToAccount(mnemonic, { addressIndex: index }), nonceManager },
+    });
   const informed = wallet(INFORMED_INDEX);
   const noise = wallet(NOISE_INDEX);
   const keeper = wallet(KEEPER_INDEX);
 
-  const question = await publicClient.readContract({
+  // A node that hasn't reached the block we ask for answers "not found": ask again.
+  async function fresh<T>(read: () => Promise<T>): Promise<T> {
+    for (let attempt = 0; ; attempt++) {
+      try {
+        return await read();
+      } catch (error) {
+        const lagging = /not found|unknown block|header not found/i.test(String(error));
+        if (!lagging || attempt >= 40) throw error;
+        await new Promise((resolve) => setTimeout(resolve, 250));
+      }
+    }
+  }
+  const question = await fresh(() => publicClient.readContract({
     address: deployment.factory,
     abi: sumoDemoFactoryAbi,
     functionName: "question",
     args: [questionId],
-  });
+  }));
   const market = question.market;
-  const [sumoYes, sumoNo] = await publicClient.readContract({
+  const [sumoYes, sumoNo] = await fresh(() => publicClient.readContract({
     address: deployment.hook,
     abi: sumoHookAbi,
     functionName: "poolKeys",
     args: [market],
-  });
+  }));
   const keys: Record<Pair, { yes: PoolKey; no: PoolKey }> = {
     sumo: { yes: sumoYes, no: sumoNo },
     plain: { yes: question.plainYesKey, no: question.plainNoKey },
   };
 
+  // Reads and simulations are pinned to the block of the last receipt, so a
+  // lagging RPC node can never show the state from before our own trade.
+  let lastBlock: bigint | undefined;
   async function send(hash: Promise<Hash>): Promise<Hash> {
     const sent = await hash;
     const receipt = await publicClient.waitForTransactionReceipt({ hash: sent });
     if (receipt.status !== "success") throw new Error(`Transaction ${sent} reverted`);
+    lastBlock = receipt.blockNumber;
     return sent;
   }
 
@@ -113,6 +140,7 @@ export async function runDemo(options: RunOptions): Promise<DemoSummary> {
         abi: mockUsdcAbi,
         functionName: "mint",
         args: [bot.account.address, 1_000_000n * 1_000_000n],
+        gas: GAS.token,
       }),
     );
     await send(
@@ -121,40 +149,44 @@ export async function runDemo(options: RunOptions): Promise<DemoSummary> {
         abi: mockUsdcAbi,
         functionName: "approve",
         args: [deployment.router, maxUint256],
+        gas: GAS.token,
       }),
     );
   }
 
   async function prices(pair: Pair): Promise<{ pYes: bigint; pNo: bigint }> {
     if (pair === "sumo") {
-      return publicClient.readContract({
+      return fresh(() => publicClient.readContract({
         address: deployment.hook,
         abi: sumoHookAbi,
         functionName: "pairState",
         args: [market],
-      });
+        blockNumber: lastBlock,
+      }));
     }
-    return publicClient.readContract({
+    return fresh(() => publicClient.readContract({
       address: deployment.factory,
       abi: sumoDemoFactoryAbi,
       functionName: "plainState",
       args: [questionId],
-    });
+      blockNumber: lastBlock,
+    }));
   }
 
   async function arbitrage(index: number, pair: Pair) {
-    const { result, request } = await publicClient.simulateContract({
+    const { result, request } = await fresh(() => publicClient.simulateContract({
       account: keeper.account,
       address: deployment.arbitrageur,
       abi: demoArbitrageurAbi,
       functionName: "arb",
       args: [keys[pair].yes, keys[pair].no, market],
-    });
+      blockNumber: lastBlock,
+    }));
     if (result === 0n) {
       onEvent({ type: "arbitrage", index, pair, gained: 0n });
       return;
     }
-    const hash = await send(keeper.writeContract(request));
+    const hash = await send(keeper.writeContract({ ...request, gas: GAS.arbitrage }));
     onEvent({ type: "arbitrage", index, pair, gained: result, hash });
   }
 
@@ -175,6 +207,7 @@ export async function runDemo(options: RunOptions): Promise<DemoSummary> {
           abi: sumoSwapRouterAbi,
           functionName: "swapExactIn",
           args: [key, !outcomeIsToken0, step.usdcIn, 0n, toSqrtPriceX96(step.limitPrice, outcomeIsToken0)],
+          gas: GAS.swap,
         }),
       );
       onEvent({ type: "trade", index, step, pair, hash });
@@ -189,31 +222,35 @@ export async function runDemo(options: RunOptions): Promise<DemoSummary> {
   return summary;
 
   async function summarize(): Promise<DemoSummary> {
-    const sumo = await publicClient.readContract({
+    const sumo = await fresh(() => publicClient.readContract({
       address: deployment.hook,
       abi: sumoHookAbi,
       functionName: "pairState",
       args: [market],
-    });
-    const plain = await publicClient.readContract({
+      blockNumber: lastBlock,
+    }));
+    const plain = await fresh(() => publicClient.readContract({
       address: deployment.factory,
       abi: sumoDemoFactoryAbi,
       functionName: "plainState",
       args: [questionId],
-    });
+      blockNumber: lastBlock,
+    }));
     const taken = async (pair: Pair) => {
-      const pairId = await publicClient.readContract({
+      const pairId = await fresh(() => publicClient.readContract({
         address: deployment.arbitrageur,
         abi: demoArbitrageurAbi,
         functionName: "pairId",
         args: [keys[pair].yes, keys[pair].no],
-      });
-      return publicClient.readContract({
+        blockNumber: lastBlock,
+      }));
+      return fresh(() => publicClient.readContract({
         address: deployment.arbitrageur,
         abi: demoArbitrageurAbi,
         functionName: "profit",
         args: [pairId],
-      });
+        blockNumber: lastBlock,
+      }));
     };
     return {
       sumo: { pYes: sumo.pYes, pNo: sumo.pNo, value: sumo.value, ifYes: sumo.usdc + sumo.yes, taken: await taken("sumo") },

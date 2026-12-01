@@ -59,6 +59,10 @@ Evidence conventions:
   1,893.61 USDC, and 1,989.32 vs 1,858.19 if YES resolves.
 - `pnpm test:invariant` (10,000 runs) and `pnpm coverage` (fails under 90%
   line coverage on `SumoHook.sol` and `FeeCurve.sol`).
+- Unichain Sepolia deployment (chain 1301) against Uniswap's v4 PoolManager:
+  hook `0xcbeDd3497040edB3b688BF781f07128269502AC0`, demo factory
+  `0x2aCbA238E06eC8625ee83a91Da991EC2b0282FB8`, all verified on Sourcify. The
+  pitch script ran there end to end with the same numbers as on Anvil.
 - Local demo: `DeployLocal.s.sol` deploys a v4 PoolManager and SUMO on Anvil
   (`pnpm deploy:local`), `pnpm abi:sync` turns the addresses and ABIs into
   typed modules, and `pnpm demo:local` brings up Anvil, the deploy and the web.
@@ -75,3 +79,9 @@ Evidence conventions:
   and build.
 - `.githooks/commit-msg`: enforces the Conventional Commits rules from
   `AGENTS.md`; enable it per clone with `git config core.hooksPath .githooks`.
+
+### Fixed
+
+- Demo bots no longer fail on load-balanced public RPCs: reads are pinned to
+  the last confirmed block and retried, nonces are counted locally and gas
+  limits are fixed (an arbitrage had run out of gas on a lagging estimate).

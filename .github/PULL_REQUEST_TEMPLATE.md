@@ -8,26 +8,21 @@ of files — that is what the diff is for. -->
 <!-- What you ran and what it proved. "Tests pass" says less than a specific
 claim you can point to. -->
 
-## [Sección específica del dominio — bórrala o renómbrala]
+## Hook and pools
 
-<!-- [ADAPTAR] Ejemplo real de Moor: "Contracts and chain" — checklist de
-     qué revisar cuando el PR toca contratos/despliegues. Tu equivalente
-     puede ser "Database" (migraciones), "Design" (capturas de antes/
-     después), lo que corresponda al núcleo técnico del proyecto. Bórrala
-     entera si no aplica a este PR — deja la nota de "delete this section if
-     not applicable" como en el original. -->
+<!-- Delete this section if the PR doesn't touch contracts. -->
 
-- [ ] _—_
+- [ ] YES + NO = 1 and solvency invariants still hold (`pnpm test:invariant`)
+- [ ] No new path lets anyone but the hook add or remove liquidity in SUMO pools
+- [ ] Every `PoolManager` delta is settled before the `unlock` closes
+- [ ] Deployed addresses and ABIs come from `abi:sync`, not by hand
 
 ## Checklist
 
-<!-- [ADAPTAR] Esta lista debe reflejar EXACTAMENTE el ritual de commit de
-     AGENTS.md — si cambias uno, cambia el otro. -->
-
 - [ ] Tests were written before the implementation, and failed first
-- [ ] `[test command]` passes[, coverage at [X]% or above where that applies]
-- [ ] `[typecheck command]` is clean
-- [ ] `[lint command]` is clean
+- [ ] `pnpm test` passes (coverage ≥ 90% on `SumoHook.sol` and `FeeCurve.sol` once they exist)
+- [ ] `pnpm typecheck` and `pnpm build` are clean
+- [ ] `pnpm fmt:check` and `pnpm lint` are clean
 - [ ] No secret or sensitive data in code, URLs or logs
 - [ ] `spec/`, `README.md` and `AGENTS.md` are still true after this change
 - [ ] `CHANGELOG.md` has the entry

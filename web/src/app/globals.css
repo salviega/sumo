@@ -1,0 +1,33 @@
+@import "tailwindcss";
+
+/* SUMO brand tokens (spec/definicion/07_marca-seo.md §3). The interface is
+   light: Paper is the background, Ink the exception for dark surfaces. */
+@theme {
+  --color-ink: #14162b;
+  --color-paper: #f5f3ee;
+  --color-accent: #d02f72;
+  --color-accent-light: #ff6fb0;
+  --color-soft: #4a4e69;
+  --color-soft-dark: #b9bcd6;
+  --color-line: #cfcabd;
+  --color-yes: #2557d6;
+  --color-yes-soft: #dce6ff;
+  --color-no: #a94b08;
+  --color-no-soft: #fbe3cf;
+
+  --font-display: var(--font-space-grotesk);
+  --font-body: var(--font-inter);
+  --font-mono: var(--font-jetbrains-mono);
+}
+
+body {
+  background: var(--color-paper);
+  color: var(--color-ink);
+  font-family: var(--font-body), system-ui, sans-serif;
+}
+
+/* Focus floor from 07 §7: visible, Accent, 2px. */
+:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}

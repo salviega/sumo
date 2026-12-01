@@ -8,32 +8,33 @@ the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 Versioning cadence, while pre-1.0:
 
 - **Work on a branch adds its entry under `Unreleased`, with no version
-  number.** A branch cannot know what number is free: two branches open at
-  once both reach for the same one, and only whichever merges first is right.
+  number.** A branch cannot know what number is free.
 - **The number is assigned when the branch merges to `main`**: the
-  `Unreleased` entries become a released section, and the project's version
-  file — `package.json`, `pyproject.toml`, `Cargo.toml`, a `VERSION` file,
-  whatever the stack uses — moves to match in the same commit, if the stack
-  tracks a version anywhere outside this file.
+  `Unreleased` entries become a released section in the same commit.
 - **Patch** for ordinary work, **minor** when a phase of
-  [the work plan](./spec/definicion/07_plan-de-trabajo.md) closes.
+  [the work plan](./spec/definicion/08_plan-de-trabajo.md) closes.
 
-<!-- [ADAPTAR] Añade aquí la(s) convención(es) de evidencia propia de tu
-     proyecto — lo que hace que una entrada sea verificable en vez de una
-     afirmación. Ejemplos reales: "todo lo que pasó en una blockchain lleva
-     su hash de transacción"; "toda mejora de UI lleva una captura o un
-     enlace al preview de Vercel"; "todo cambio de rendimiento lleva el
-     número antes/después". Bórralo si no aplica ninguno. -->
+Evidence conventions:
 
-- **[Tu convención de evidencia]:** _—_
+- **Anything that happened on a chain carries its transaction hash** (or the
+  deployed address, with the chain).
+- **Anything a test proves names the test**, and for the comparison, the
+  numbers it printed.
 
 ## [Unreleased]
 
 ### Added
 
-- Starter kit scaffold: `spec/definicion/` document chain, the `AGENTS.md`
-  commit ritual, this `CHANGELOG.md`, `README.md`, `PROJECT_README.template.md`,
-  the PR template, and a stack-agnostic `.gitignore`.
+- Monorepo with `contracts/` (Foundry, from the Uniswap v4-template), `bots/`
+  (Node + viem) and `web/` (Next.js + wagmi + RainbowKit), wired through a
+  pnpm workspace and root scripts (`pnpm test`, `pnpm dev`, `pnpm build`,
+  `pnpm lint`, `pnpm demo:bots`).
+- `MockUSDC`, `OutcomeToken`, `IBinaryMarket` and `MockBinaryMarket`: test
+  collateral and a binary market with split/merge and resolution, all with
+  6 decimals (`test/MockBinaryMarket.t.sol`).
+- Web base with the SUMO brand tokens and fonts, and wallet connection for
+  Anvil and Unichain Sepolia.
+- CI on pull requests: contract format, build and tests; web lint, typecheck
+  and build.
 - `.githooks/commit-msg`: enforces the Conventional Commits rules from
-  `AGENTS.md`. Written in POSIX sh so it runs without any language runtime;
-  enable it per clone with `git config core.hooksPath .githooks`.
+  `AGENTS.md`; enable it per clone with `git config core.hooksPath .githooks`.

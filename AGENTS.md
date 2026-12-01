@@ -1,228 +1,161 @@
-# [Project name]
+# SUMO
 
-<!-- [ADAPT] One or two sentences: what the project is and what problem it
-     solves. Same pitch as spec/definicion/02_solucion.md, summarized. -->
+A Uniswap v4 hook that makes the YES and NO pools of a prediction market
+behave as one pair that always sums to 1, so LPs stop losing on both pools at
+once, keep the rebalancing value, and earn fees that rise near resolution.
 
-[One or two sentence elevator pitch.]
-
-The definition lives in `spec/definicion/` (numbered documents);
-`07_plan-de-trabajo.md` is the phased plan and doubles as the progress log —
-completed items are struck through there. `08_roadmap.md` is what comes after
-the hackathon, if it exists. Read `03_bounties.md` before touching anything a
-judge will see, if the hackathon has sponsor bounties.
+The definition lives in `spec/definicion/` (numbered documents).
+`08_plan-de-trabajo.md` is the phased plan and doubles as the progress log —
+completed items are struck through there. `09_roadmap.md` is what comes after
+the hackathon. Read `03_bounties.md` before touching anything a judge will see.
 
 ## Language
 
-<!-- [ADAPT] This section is a real decision, not filler. Write your own:
-     what language the code/UI/public README use, and what language
-     `spec/definicion/**` uses — they don't have to match. The example below
-     is Moor's pattern (spec in Spanish, everything technical in English
-     because the judges read English); delete it and decide yours. -->
+English for everything technical: code, comments, identifiers, commit
+messages, PR descriptions, this file, the README, the CHANGELOG and the
+interface.
 
-English for everything technical: code, comments, identifiers, function
-names, commit messages, PR descriptions, this file, the README and the
-CHANGELOG.
-
-Spanish for the definition documents under `spec/definicion/**`. Nothing else.
+Spanish for the definition documents under `spec/**`. Nothing else.
 
 ## Commits
 
 Conventional Commits, mandatory: `<type>(<scope>): <description>`
 
 - Types: feat, fix, docs, refactor, perf, test, build, ci, chore
-- Scope is optional. Use the affected module or area, lowercase, and stay
-  consistent with the scopes that already appear in the repo's history.
+- Scopes in use: `contracts`, `hook`, `bots`, `web`, `spec`, `repo`, `ci`.
 - Description in imperative mood, lowercase, no trailing period, max 72
   characters
 - Breaking change: `!` after the scope and a `BREAKING CHANGE: <what breaks>`
   footer
 
 The body is optional. For `feat`, `fix` and breaking changes, the
-`CHANGELOG.md` entry required below already carries the "what changed and
-why it matters" — a body repeating that is redundant. For the types that
-don't get a CHANGELOG entry (`docs`, `test`, `chore`, `ci`, `build`), there
-is no such backstop: add a body whenever the header alone doesn't explain
-the reasoning.
+`CHANGELOG.md` entry already carries the "what changed and why it matters".
+For `docs`, `test`, `chore`, `ci` and `build`, add a body whenever the header
+alone doesn't explain the reasoning.
 
-Validated by `.githooks/commit-msg` (POSIX sh, no dependency on any
-runtime — it works the same no matter the stack). Git doesn't enable it on
-its own: every fresh clone must run `git config core.hooksPath .githooks`
-once. If the hook rejects the message, fix it. Never use `--no-verify`.
+Validated by `.githooks/commit-msg`. Every fresh clone must run
+`git config core.hooksPath .githooks` once. If the hook rejects the message,
+fix it. Never use `--no-verify`.
 
 `feat`, `fix` and breaking changes also go into `CHANGELOG.md` under
-`[Unreleased]`, following Keep a Changelog. `docs`, `test`, `chore`, `ci`
-and `build` don't.
+`[Unreleased]`. `docs`, `test`, `chore`, `ci` and `build` don't.
 
 ## The commit ritual
 
-No commit lands without this, in this order. A failing step is a blocker, not
-a warning to note and move past.
+No commit lands without this, in this order. A failing step is a blocker.
 
-<!-- [ADAPT] This is the skeleton that works for any stack. Fill in the real
-     commands (test runner, linter, typecheck) and decide whether step 4
-     (enforcing the critical promise) applies to your project — most
-     projects with money, sensitive data, or hardware in the loop need it;
-     an internal CRUD probably doesn't. -->
-
-1. **Tests first, and they have failed once.** `[test command]` passes[,
-   coverage at [X]% or above on [which folder/package] — enforced by the
-   test runner's own threshold config, so the command itself fails under the
-   floor; never a separate "check the %" step]. A test that guards a promise
-   in `04_diseno-de-solucion.md` — [name the critical invariant from 05 §5
-   here] — was written before the code and seen failing for the expected
-   reason.
-
-   <!-- [ADAPT] A number (80-90% is a reasonable default for your own
-        business logic) ONLY makes sense where "more tests is better" holds
-        in general — domain code, utilities, transformations. Delete it
-        entirely if the project doesn't have that kind of code, or if it's
-        too early to fix a number. See the note under "Tests come first"
-        below on why this same number should NOT apply to contracts,
-        migrations, or any small and critical piece. -->
-
-2. `[typecheck command]` — clean.
-3. `[lint/format command]` — clean.
-4. **[Name here the step that enforces the rule that can't fail.]**
-   <!-- Real example from Moor: "Every signable function has its ERC-7730
-        descriptor and a Speculos screen." Your equivalent might be "every
-        endpoint that touches money has its authorization test", "every
-        migration has a rollback", etc. Delete if not applicable. -->
+1. **Tests first, and they have failed once.** `pnpm test` passes. A test that
+   guards a promise in `04_diseno-de-solucion.md` — YES + NO = 1 after every
+   swap, LP solvency, no liquidity outside the hook — was written before the
+   code and seen failing for the expected reason. Once `Invariants.t.sol`
+   exists, `pnpm test:invariant` passes too, and `pnpm coverage` stays at 90%
+   or above on `SumoHook.sol` and `FeeCurve.sol`.
+2. `pnpm typecheck` and `pnpm build` — clean.
+3. `pnpm fmt:check` and `pnpm lint` — clean.
+4. **No hook change without its invariant.** Any change to `SumoHook` or the
+   rebalance path keeps `Invariants.t.sol` green with 10,000+ runs before it
+   merges.
 5. Review whether the change makes any of these stale, and update what it
    does: `spec/definicion/**` (strike through what the commit completes in
-   `07`; if a risk closed, say which way), the README, `AGENTS.md`, and
+   `08`; if a risk closed, say which way), the README, `AGENTS.md`, and
    `.claude/`.
-6. `CHANGELOG.md` — add the entry under `Unreleased`[, with the evidence
-   convention your project uses — see CHANGELOG.md's own header]. **No
-   version number and no version-file bump on a branch** (`package.json`,
-   `pyproject.toml`, `Cargo.toml`, or whatever the stack uses): the number is
-   assigned when the branch merges to `main` — patch for ordinary work, minor
-   when a phase of the plan closes.
-7. **Then check `spec/feedback/`** (if it exists). Now that the entry above
-   is written, ask whether this commit also surprised you about a sponsor's
-   docs or SDK — an opaque error, an undocumented limit, something that
-   worked better than expected. If it is pertinent and worth keeping, it goes
-   in the matching file the same day, with the exact evidence while it is
-   still in front of you. Most commits have nothing here, and that is the
-   normal case — do not pad the log to have made an entry.
+6. `CHANGELOG.md` — add the entry under `Unreleased`, with its evidence. **No
+   version number on a branch**: the number is assigned when the branch merges
+   to `main` — patch for ordinary work, minor when a phase of the plan closes.
+7. **Then check `spec/feedback/`.** If this commit surprised you about Uniswap
+   v4 (an opaque error, an undocumented limit, something that worked better
+   than expected), write it there the same day with the exact evidence. Most
+   commits have nothing here.
 8. Then, and only then, commit.
 9. **If the branch has an open pull request, the body is part of the
-   change.** Pushing a commit that adds a capability, a risk, a dependency or
-   a decision means the description no longer matches what would be merged.
-   Update it in the same breath as the push.
+   change.** Update it in the same breath as the push.
 
-<!-- [ADAPT] Delete this paragraph if the hackathon doesn't disqualify for
-     commit history — but most do, and it's worth saying explicitly anyway. -->
+**Commit every day.** The judges require code written during the Hookathon;
+the commit history is the proof. Small commits, pushed.
 
-**Commit every day.** A day with no commit is a day the judges cannot see if
-the sponsor checks commit history. Small commits, pushed.
-
-**Do not watch the run after pushing.** No background monitor, no watching CI
-run live — push and move on. The checks above already ran locally; CI is the
-second opinion, not the first. When a failure does come back, reproduce it
-locally before touching the fix.
-
-Commits follow Conventional Commits, written in [English/Spanish — decide].
+**Do not watch the run after pushing.** CI is the second opinion, not the
+first. When a failure comes back, reproduce it locally before touching the
+fix.
 
 ## Branches and deployment
 
 Work happens on `feature/**` (or `fix/**`, `chore/**`), never directly on
 `main`. `main` is merged into only through a pull request.
 
-**CI runs on the pull request and nowhere else.** Pushing a branch spends no
-minutes: the ritual already ran locally. The verdict is spent where it
-decides something — on the merge.
+**CI runs on the pull request and nowhere else.**
 
-<!-- [ADAPT] The table below is an example. Replace it with what actually
-     happens in your CI/CD: what triggers what, and what does NOT trigger on
-     its own (manual deployments, migrations run by hand, etc.). -->
+| Trigger              | Effect                                                              |
+| -------------------- | ------------------------------------------------------------------- |
+| Push to `feature/**` | Nothing                                                             |
+| Pull request         | CI: `forge fmt --check`, `forge build`, `forge test`, lint, typecheck, web build |
+| Merge to `main`      | Nothing deploys automatically                                       |
 
-| Trigger              | Effect                                         |
-| --------------------- | ----------------------------------------------- |
-| Push to `feature/**` | Nothing. No workflow is triggered              |
-| Pull request          | CI: [lint, typecheck, tests, build]            |
-| Merge to `main`      | [What deploys automatically, and what doesn't] |
-
-**[What does NOT deploy automatically] is run by hand.** <!-- Real example
-from Moor: the contracts and the agent were deployed by hand, only the Live
-App had automatic CD. If something critical is deployed manually, say so
-here and explain what evidence that deployment leaves (a hash, a log, a diff
-of an addresses file). -->
+**Contracts are deployed by hand**, first to a local Anvil node and only then
+to Unichain Sepolia (`08`, Phase 3 is the gate for Phase 4). A testnet deploy
+leaves its evidence in `contracts/broadcast/` (committed for chain 1301,
+ignored for 31337) and in the addresses file under `web/src/lib/deployments/`.
+The web deploys to Vercel by hand from `web/`.
 
 ## Tests come first
 
-Unit tests are written before the implementation, not after it. Write the
-failing test, watch it fail for the reason you expect, then make it pass. A
-test that has never failed has never proven anything.
+Unit tests are written before the implementation. Write the failing test,
+watch it fail for the reason you expect, then make it pass.
 
-<!-- [ADAPT] Name here the 2-4 tests that truly carry the product — the ones
-     where, if they fail, it means the core promise from 04/05 broke. Don't
-     list trivial tests; this is a short, deliberate list, not coverage. -->
+- **YES + NO = 1 (`Invariants.t.sol`):** after any sequence of swaps, deposits
+  and withdrawals, `|pYes + pNo − 1|` stays within one tick. If it fails, the
+  core promise of SUMO is broken.
+- **Solvency (`Invariants.t.sol`):** what the hook can return always covers
+  the shares it has issued. If it fails, an LP can take someone else's money.
+- **No liquidity outside the hook (`SumoHook.t.sol`):** a direct
+  `modifyLiquidity` on a SUMO pool reverts.
+- **The comparison (`Comparison.t.sol`):** with the pitch scenario (2,000 USDC,
+  YES from 0.50 to 0.95), the SUMO LP ends with more than the plain LP.
 
-- **[Critical test name 1]:** _what it guarantees, and what happens if it
-  fails._
-- **[Critical test name 2]:** _what it guarantees._
-
-<!-- [ADAPT] If you have a coverage threshold (ritual step 1), say explicitly
-     what it does NOT apply to and why — the distinction that matters:
-     general domain code benefits from a number; a small and critical piece
-     (a contract, an authorization function, a migration) benefits more from
-     these named tests covering every decision branch than from hitting a
-     uniform percentage. A critical module at 80% that covers everything
-     forbidden is worth more than one at 95% that only tested the happy
-     path. Delete this whole block if the distinction doesn't apply. -->
-
-**[The critical piece] doesn't carry a blanket coverage number.** It rests on
-the tests named above, not on a uniform percentage — covering every
-forbidden decision branch weighs more than a high number that only tests the
-happy path.
+**The hook doesn't rest on a coverage number alone.** It rests on the tests
+above covering every forbidden branch; the 90% floor is a minimum, not the
+goal.
 
 ## Security
 
-<!-- [ADAPT] OWASP Top 10 as the baseline, but the list below must be
-     SPECIFIC to what your project actually handles — not a copied generic
-     list. Ask yourself: what's the worst that can happen here, and how is
-     it prevented structurally (not with a promise)? -->
-
-The OWASP Top 10 is the baseline, applied to what this project actually
-handles:
-
-- _—_
-- _—_
+- **No admin keys over funds or fees.** Nobody can pause a market, move the
+  inventory or change fee parameters after `createMarket`.
+- **Only the hook moves liquidity in SUMO pools.** `beforeAddLiquidity` and
+  `beforeRemoveLiquidity` revert for any other sender.
+- **Hook callbacks only from the `PoolManager`** (`onlyPoolManager` from
+  `BaseHook`).
+- **Settle every delta** before the `unlock` closes; never leave the hook
+  holding a debt with the `PoolManager`.
+- **Bot keys are testnet-only.** `BOT_MNEMONIC` lives only on the server
+  (never `NEXT_PUBLIC_`), and `/api/demo/start` runs once per question and one
+  at a time.
+- **The deployer uses a keystore** (`cast wallet import`, `--account`), not a
+  private key in `.env`.
 
 ## Stack conventions
 
-<!-- [ADAPT] A "when to use what" table — only for decisions that genuinely
-     cause repeated doubts (client state, forms, icons, HTTP calls). Don't
-     fill it with more than 8-10 rows; if you need more, it's probably
-     content for 06, not here. -->
+| Need                            | Choice                                                     |
+| ------------------------------- | ---------------------------------------------------------- |
+| Hook base contract              | `BaseHook` from OpenZeppelin `uniswap-hooks` (v4-template) |
+| Local v4 deployment in tests    | `test/utils/Deployers.sol` (hookmate artifacts)            |
+| ERC-20s in contracts            | OpenZeppelin `ERC20`, `SafeERC20`                          |
+| Token units                     | 6 decimals for MockUSDC and outcome tokens                 |
+| Wallet and contract calls (web) | wagmi 2 + viem; RainbowKit for the connect button          |
+| Contract calls (bots)           | viem, transactions sent one at a time, waiting for receipts |
+| Addresses and ABIs              | `abi:sync` output, never hand-copied                       |
 
-Reach for these when the need actually appears — installing a library ahead
-of the need is how a small project stops being small:
+`web/package.json` lists the `@x402/*` packages only because
+`@coinbase/cdp-sdk` (pulled in by wagmi's Base Account connector) imports them
+and Turbopack fails to resolve them otherwise.
 
-| Need | Choice |
-| ---- | ------ |
-| _—_  | _—_    |
+## Contract work
 
-## [Name the core technical work here]
+Four things are never traded for speed:
 
-<!-- [ADAPT] In Moor this section was called "Contract and chain work" (it
-     was a smart-contract project). Rename it to whatever fits: "Database
-     work", "API work", "ML pipeline work" — whatever the technical heart of
-     your project is — and document there the 2-4 things that are never
-     sacrificed for speed. -->
-
-_—_
-
-## [Agent section — delete if not applicable]
-
-<!-- [OPTIONAL] Only if the project includes an AI agent that acts on its
-     own (not just "we call an LLM once per request" — that doesn't need
-     this section). Document: how often it runs, exactly what it can do,
-     and — most importantly — what it can NOT do and how that's verified.
-     This section is what proves the agent has real limits, not just a
-     prompt asking it to behave. -->
-
-It runs [cadence], and each cycle starts from [where it reads its state
-from — it shouldn't hold memory it can't lose]. It can [what it can do] —
-that is the whole of what it can do, and [the proof/mechanism] is what says
-so. It never [what it can never do], and there is no code path that could.
+1. **The rebalance keeps YES + NO = 1 or reverts the whole swap.** No path
+   leaves the pair misaligned.
+2. **Every callback is re-entrancy aware.** The hook's own operations on the
+   sibling pool (`sender == address(this)`) never trigger another rebalance.
+3. **Shares move only in exact proportion to the inventory.** Rounding always
+   favors the pool, never the withdrawer.
+4. **Fees depend only on `block.timestamp`** and parameters fixed at
+   `createMarket`.

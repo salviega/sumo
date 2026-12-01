@@ -1,9 +1,3 @@
-# [ADAPTAR] Genérico para varios stacks — borra las secciones que no
-# apliquen a tu proyecto y ajusta las que sí. El de Moor terminó siendo más
-# específico que esto (rutas de packages/, qué carpeta de Foundry sí se
-# versiona para dejar evidencia de despliegue) — vuelve a mirarlo como
-# ejemplo real una vez decidas el stack en el 06_tecnologias.md.
-
 # --- Node / JS / TS (npm, pnpm, yarn) ---
 node_modules/
 .pnpm-store/
@@ -19,27 +13,11 @@ yarn-error.log*
 .next/
 out/
 
-# --- Vite / CRA ---
-# dist/ ya cubierto arriba
-
-# --- Python ---
-__pycache__/
-*.pyc
-.venv/
-venv/
-*.egg-info/
-
 # --- Foundry / Solidity ---
-# [ADAPTAR] Si desplegás en una testnet real y querés dejar evidencia de
-# hashes de transacción (como pedía el AGENTS.md de Moor), NO ignores por
-# completo broadcast/ — solo la carpeta del chain id local (31337 = Anvil).
+# Testnet broadcasts are committed as deploy evidence; local (Anvil) ones are not.
 cache/
 out/
 broadcast/*/31337/
-
-# --- Hardhat ---
-artifacts/
-cache_hardhat/
 
 # --- Env y secretos ---
 .env

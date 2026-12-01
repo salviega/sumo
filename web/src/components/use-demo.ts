@@ -6,7 +6,6 @@ import { usePublicClient, useReadContract, useReadContracts } from "wagmi";
 
 import {
   demoArbitrageurAbi,
-  mockBinaryMarketAbi,
   poolManagerAbi,
   sumoDemoFactoryAbi,
   sumoHookAbi,
@@ -51,20 +50,18 @@ export type HistoryPoint = {
 };
 
 const REFRESH_MS = 1_000;
-/** The largest eth_getLogs range public Unichain RPCs accept. */
-const LOG_RANGE = 1_000n;
+/** eth_getLogs block range: Alchemy's free tier allows 10; Anvil and public
+ * endpoints allow far more. Trades of one demo span ~150 blocks either way. */
+const LOG_RANGE = process.env.NEXT_PUBLIC_RPC_URL ? 10n : 1_000n;
 /** Logs are heavier than reads: refresh the feed less often. */
 const FEED_REFRESH_MS = 3_000;
 /** Blocks behind the head after which a window is treated as final. */
 const FINALITY_MARGIN = 20n;
+/** Blocks after the last SUMO trade that can still hold the run's plain
+ * trade and arbitrage. */
+const RUN_TAIL = 30n;
 
-/** Blocks scanned past the estimated close, for arbitrage right after it. */
-const CLOSE_MARGIN = 300n;
-/** How far before the close the question's creation is looked for. */
-const MAX_SEARCH = 10_000n;
-
-const createdBlockCache = new Map<string, bigint>();
-const closeBlockCache = new Map<string, bigint>();
+const tradeRangeCache = new Map<string, { total: bigint; first: bigint; last: bigint }>();
 const feedWindowCache = new Map<string, FeedItem[]>();
 
 export function poolId(key: PoolKey): Hex {
@@ -167,7 +164,8 @@ export function useDemo(questionId: bigint | undefined) {
     pairs,
     keys,
     feed: feed.data?.items ?? [],
-    feedLoading: feed.isPending,
+    feedLoading: feed.isPending && !feed.isError,
+    feedError: feed.isError && !feed.data,
     history: useHistory(questionId, market, feed.data),
     isLoading: question.isLoading || sumoKeys.isLoading || live.isLoading,
     error: question.error ?? sumoKeys.error ?? live.error,
@@ -193,52 +191,52 @@ function useFeed(
     refetchInterval: FEED_REFRESH_MS,
     queryFn: async (): Promise<Feed> => {
       if (!client || !keys || !pairIds || questionId === undefined) return { items: [], createdBlock: undefined };
-      const head = await client.getBlock();
-      const latest = head.number;
+      const latest = await client.getBlockNumber();
       const startBlock = BigInt(deployment.startBlock);
       const cacheKey = `${chainId}:${questionId}`;
 
-      // Trades can only happen before the market closes, and the question is
-      // created minutes before that. Estimate the closing block from the
-      // chain's block time, so the scan never grows with the question's age.
-      let closeBlock = closeBlockCache.get(cacheKey);
-      if (closeBlock === undefined) {
-        const resolutionTime = await client.readContract({
-          address: market!,
-          abi: mockBinaryMarketAbi,
-          functionName: "resolutionTime",
-        });
-        const sample = latest > 1_000n ? latest - 1_000n : 0n;
-        const past = await client.getBlock({ blockNumber: sample });
-        const secondsPerBlock = Number(head.timestamp - past.timestamp) / Number(latest - sample || 1n) || 1;
-        const behind = BigInt(Math.max(0, Math.round(Number(head.timestamp - resolutionTime) / secondsPerBlock)));
-        closeBlock = latest - behind + CLOSE_MARGIN;
-        if (behind > 0n) closeBlockCache.set(cacheKey, closeBlock);
-      }
-      const scanTo = closeBlock < latest ? closeBlock : latest;
-
-      // Public RPCs cap eth_getLogs at 1,000 blocks and rate-limit callers,
-      // so the creation block is found once (walking back in windows) and
-      // finished windows are kept; each refresh only reads the open one.
-      let createdBlock = createdBlockCache.get(cacheKey);
-      const searchFloor = scanTo > MAX_SEARCH ? scanTo - MAX_SEARCH : 0n;
-      const lowest = searchFloor > startBlock ? searchFloor : startBlock;
-      for (let to = scanTo; createdBlock === undefined && to >= lowest; to -= LOG_RANGE) {
-        const from = to - LOG_RANGE + 1n > lowest ? to - LOG_RANGE + 1n : lowest;
-        const created = await client.getContractEvents({
-          address: deployment.factory,
-          abi: sumoDemoFactoryAbi,
-          eventName: "QuestionCreated",
-          args: { id: questionId },
-          fromBlock: from,
-          toBlock: to,
-        });
-        if (created[0]) {
-          createdBlock = created[0].blockNumber;
-          createdBlockCache.set(cacheKey, createdBlock);
+      // Find where the trades are without scanning logs blindly: the hook's
+      // swapCount for this market only grows, and can be read at any past
+      // block. Binary searches give the first and the last SUMO trade.
+      const swapCountAt = async (blockNumber: bigint) => {
+        try {
+          const state = await client.readContract({
+            address: deployment.hook,
+            abi: sumoHookAbi,
+            functionName: "pairState",
+            args: [market!],
+            blockNumber,
+          });
+          return state.swapCount;
+        } catch {
+          return 0n; // the market didn't exist yet at that block
         }
+      };
+      const firstBlockWith = async (count: bigint, low: bigint, high: bigint) => {
+        while (low < high) {
+          const mid = (low + high) / 2n;
+          if ((await swapCountAt(mid)) >= count) high = mid;
+          else low = mid + 1n;
+        }
+        return low;
+      };
+
+      const total = await swapCountAt(latest);
+      if (total === 0n) return { items: [], createdBlock: undefined };
+      let range = tradeRangeCache.get(cacheKey);
+      if (!range || range.total !== total) {
+        const first = range?.first ?? (await firstBlockWith(1n, startBlock, latest));
+        const last = await firstBlockWith(total, first, latest);
+        range = { total, first, last };
+        // Cache only once the run is clearly over; until then, recheck.
+        if (last + RUN_TAIL < latest) tradeRangeCache.set(cacheKey, range);
       }
-      const fromBlock = createdBlock ?? startBlock;
+      // The plain trade and the arbitrage land a few blocks after the last
+      // SUMO trade. The block before the first trade is the chart's seed.
+      const createdBlock = range.first - 1n;
+      const fromBlock = range.first;
+      const tail = range.last + RUN_TAIL;
+      const scanTo = tail < latest ? tail : latest;
 
       const pools = new Map<string, { pair: PairName; side: "YES" | "NO"; outcomeIsToken0: boolean }>();
       for (const pair of ["sumo", "plain"] as const) {
@@ -251,7 +249,6 @@ function useFeed(
           });
         }
       }
-
       const items: FeedItem[] = [];
       for (let from = fromBlock; from <= scanTo; from += LOG_RANGE) {
         const end = from + LOG_RANGE - 1n;

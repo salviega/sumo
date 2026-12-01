@@ -5,13 +5,18 @@ import type { FeedItem } from "./use-demo";
 
 const PAIR_LABEL = { sumo: "SUMO", plain: "Plain" } as const;
 
-export function TradeFeed({ items, loading }: { items: FeedItem[]; loading: boolean }) {
+export function TradeFeed({ items, loading, error }: { items: FeedItem[]; loading: boolean; error: boolean }) {
   return (
     <section aria-labelledby="feed-title" className="flex flex-col gap-3">
       <h2 id="feed-title" className="font-display text-xl font-bold">
         Trades
       </h2>
-      {loading ? (
+      {error ? (
+        <p className="border border-ink p-3">
+          Couldn&apos;t read the trades from the network right now. The scoreboard above is still live; the list retries on
+          its own.
+        </p>
+      ) : loading ? (
         <p className="animate-pulse text-soft">Reading trades from the chain…</p>
       ) : items.length === 0 ? (
         <p className="text-soft">

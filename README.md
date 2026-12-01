@@ -9,7 +9,7 @@ Built for the **UHI Hookathon** (Uniswap Hook Incubator, cohort UHI 11).
 
 **No partner integrations.**
 
-**Status:** Phase 3, full demo on a local node (see the [work plan](./spec/definicion/08_plan-de-trabajo.md)).
+**Status:** Phase 4, deploy to Unichain Sepolia and Vercel (see the [work plan](./spec/definicion/08_plan-de-trabajo.md)).
 
 ## How it works
 

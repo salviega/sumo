@@ -34,7 +34,7 @@ Horas en Bogotá (UTC−5).
 | ---- | --------------------------------------------------- | ---- | -------------------------------------- |
 | ~~0~~ | ~~Andamiaje~~                                           | 0,25 | Lun 30 nov, noche                      |
 | ~~1~~ | ~~Spike del rebalanceo~~ (**compuerta pasada**)                | 0,5  | Mar 1 dic, mañana                      |
-| 2    | Hook completo + invariantes + piezas de demo        | 1    | Mar 1 dic tarde → Mié 2 dic mediodía   |
+| ~~2~~ | ~~Hook completo + invariantes + piezas de demo~~    | 1    | Mar 1 dic tarde → Mié 2 dic mediodía   |
 | 3    | Demo completa en local (**compuerta de testnet**)   | 0,75 | Mié 2 dic tarde → Mié 2 dic noche      |
 | 4    | Unichain Sepolia + Vercel                           | 0,25 | Jue 3 dic, mañana (hasta las 11:00 am) |
 | 5    | Entrega: README, video, envío                       | 0,25 | Jue 3 dic, tarde (envío antes de 6 pm) |
@@ -79,7 +79,11 @@ Horas en Bogotá (UTC−5).
 
 ---
 
-## Fase 2 — Hook completo + invariantes + piezas de demo
+## ~~Fase 2 — Hook completo + invariantes + piezas de demo~~
+
+> **Hecha (1 dic).** `pnpm test:invariant`: 10,000 corridas y 500,000 llamadas por invariante, sin violaciones. `pnpm coverage`: 97.9% de líneas en `SumoHook.sol` y 100% en `FeeCurve.sol`. Las invariantes encontraron un bug real: el valor del par no contaba las fees sin cobrar, así que un depositante nuevo diluía a los anteriores; quedó corregido. `SumoHook` mide 22.9 KB con el optimizador (las shares se despliegan aparte para no pasar los 24 KB).
+>
+> **Números reales de `Comparison.t.sol`** (no son los del pitch): con los mismos trades, el arbitrajista se lleva 42.76 USDC del par normal y 0 de SUMO. Valorados a los mismos precios (los de SUMO), el LP de SUMO tiene 1,914.44 USDC y el normal 1,893.61. Si YES gana, 1,989.32 contra 1,858.19. Si NO gana, 1,252.46 contra 2,206.77: cuando la noticia es falsa, SUMO deja al LP más expuesto. Pendiente: decidir cómo se cuenta en la demo y en el pitch.
 
 **Objetivo:** el hook del 04/05 entero, con las reglas críticas probadas, y los contratos que la demo necesita.
 

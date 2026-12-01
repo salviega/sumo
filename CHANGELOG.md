@@ -38,6 +38,27 @@ Evidence conventions:
 - Phase 1 gate passed: a spike hook rebalances the sibling pool to `1 − p`
   inside `afterSwap`, with split/merge, in the same transaction. YES pushed to
   0.70 leaves NO at 0.30 within one tick (`test/Spike.t.sol`).
+- `SumoHook`: registers a binary market and creates its YES/USDC and NO/USDC
+  pools; LPs deposit USDC and get pair shares (`SumoShare`), and withdraw
+  their part with every YES + NO pair merged back into USDC. After every swap
+  the hook moves the sibling pool to `1 − p` and rebalances with split/merge;
+  the LP fee follows `FeeCurve` (0.30% rising to 5.00% before resolution).
+  Only the hook can create its pools or touch their liquidity, and swaps stop
+  at resolution time or outside [0.01, 0.99] (`test/SumoHook.t.sol`).
+- Invariant suite: YES + NO = 1 within one tick and every idle token backed,
+  under random swaps, deposits, withdrawals and time; at the end every LP
+  withdraws and nobody takes more than the pair held (`test/Invariants.t.sol`).
+- `SumoSwapRouter`: exact-input swaps with a price limit, the same call for
+  SUMO and plain pools.
+- `SumoDemoFactory` and `DemoArbitrageur`: one call creates a question with a
+  SUMO pair and a plain pair funded with 2,000 USDC each; the arbitrageur
+  closes YES + NO gaps and records its profit per pair.
+- Pitch comparison (`test/Comparison.t.sol`): with the same trades and news
+  moving YES to 0.95, the arbitrageur takes 42.76 USDC from the plain pair and
+  0 from SUMO; valued at the same prices the SUMO LP holds 1,914.44 vs
+  1,893.61 USDC, and 1,989.32 vs 1,858.19 if YES resolves.
+- `pnpm test:invariant` (10,000 runs) and `pnpm coverage` (fails under 90%
+  line coverage on `SumoHook.sol` and `FeeCurve.sol`).
 - Web base with the SUMO brand tokens and fonts, and wallet connection for
   Anvil and Unichain Sepolia.
 - CI on pull requests: contract format, build and tests; web lint, typecheck

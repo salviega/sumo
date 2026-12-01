@@ -6,7 +6,7 @@ import {IPoolManager} from "@uniswap/v4-core/src/interfaces/IPoolManager.sol";
 import {SumoDeploy} from "./SumoDeploy.sol";
 
 /// @notice Unichain Sepolia: SUMO against Uniswap's canonical v4 PoolManager.
-/// The network is only the deployment target, not a partner integration.
+/// Unichain is the project's partner integration: the hook and the live demo run here.
 contract DeployUnichain is SumoDeploy {
     uint256 internal constant UNICHAIN_SEPOLIA = 1301;
     /// @dev docs.uniswap.org/contracts/v4/deployments, checked on Dec 1, 2026.

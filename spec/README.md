@@ -46,10 +46,8 @@ saber qué sigue ahora mismo, el 08.
 ## Decisiones ya tomadas
 
 - **Solo el premio principal del UHI Hookathon** (cohorte UHI 11). Sin bounties
-  de partners: el README dice **"No partner integrations"** (decisión del 21
-  de noviembre).
-- **Unichain Sepolia** es solo la red de despliegue, no se reclama como
-  integración.
+  de otros partners (decisión del 21 de noviembre). Desde el 1 de diciembre el
+  README declara la integración con **Unichain**, donde corren el hook y la demo.
 - **El hook es dueño de toda la liquidez del par**, en rango completo. Nadie
   agrega liquidez directo al pool (`beforeAddLiquidity` revierte).
 - **El LP tiene shares ERC-20 del par**, no posiciones por pool. Deposita USDC y

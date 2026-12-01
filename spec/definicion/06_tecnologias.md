@@ -99,7 +99,7 @@ La validación real vive en los contratos (§5 del 05); zod solo evita transacci
 
 | Servicio                           | Plan                         | Para qué                                         |
 | ---------------------------------- | ---------------------------- | ------------------------------------------------ |
-| Unichain Sepolia                   | Gratis                       | Red de la demo (no se reclama como integración). |
+| Unichain Sepolia                   | Gratis                       | Red de la demo; integración de partner declarada. |
 | Faucet de Unichain Sepolia         | Gratis                       | ETH para gas.                                    |
 | RPC de Unichain Sepolia            | Gratis (público o tier free) | Lecturas y envío de tx.                          |
 | Block explorer de Unichain Sepolia | Gratis                       | Verificar contratos y mostrar tx en la demo.     |
@@ -159,7 +159,7 @@ Las direcciones de los contratos (`SumoHook`, `SumoSwapRouter`, `SumoDemoFactory
 | `Demo.s.sol` corrido a mano              | Bots en Node                | La demo corre mientras se explica, con el mismo guion en los dos pares.               |
 | Fórmula de IL en el frontend             | Par normal real on-chain    | Verificable y muestra lo que se llevan los arbitrajistas.                             |
 | Yellow                                   | —                           | Los trades no pasarían por el hook.                                                   |
-| Partners del Hookathon                   | —                           | Decisión del 21 nov: "No partner integrations".                                       |
+| Partners del Hookathon                   | —                           | Decisión del 21 nov; solo se declara Unichain (1 dic).                                       |
 
 ---
 

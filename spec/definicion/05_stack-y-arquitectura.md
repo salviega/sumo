@@ -16,7 +16,7 @@
 | Fee                     | Fee dinámica de v4 (`DYNAMIC_FEE_FLAG`), calculada en `beforeSwap` por tiempo                 | Fee fija por pool; oráculo de volatilidad | Cierra el problema 3 del 01 sin dependencias externas.                                                                                        |
 | Contrato del mercado    | **Mock** `MockBinaryMarket` con `split`/`merge`/`resolve` + interfaz `IBinaryMarket`          | Seer real en Unichain Sepolia             | No dependemos de que Seer esté desplegado allí; la interfaz deja conectar Seer después.                                                       |
 | Colateral               | `MockUSDC` (ERC-20, 6 decimales)                                                              | USDC de testnet                           | Mint libre para la demo.                                                                                                                      |
-| Red                     | Unichain Sepolia                                                                              | Sepolia, Base Sepolia                     | Las pools de la demo corren ahí; v4 desplegado. No se reclama como integración.                                                               |
+| Red                     | Unichain Sepolia                                                                              | Sepolia, Base Sepolia                     | Las pools de la demo corren ahí; v4 desplegado. Declarada como integración de partner desde el 1 dic.                                                               |
 | Framework de contratos  | Foundry + v4-template (`v4-core`, `v4-periphery`)                                             | Hardhat                                   | Estándar en UHI; tests rápidos y fuzzing.                                                                                                     |
 | Depósito y retiro       | Funciones `deposit`/`withdraw` en `SumoHook` (con su propio `unlockCallback`)                 | Hacerlo en el router                      | El hook es el único que puede mover la liquidez de sus pools; así no hay un intermediario más con permisos.                                   |
 | Swaps                   | `SumoSwapRouter` mínimo, el mismo para el par SUMO y el par normal                            | `V4Router` / `UniversalRouter`            | Los bots llaman igual a los dos pares; menos codificación de comandos.                                                                        |
@@ -101,7 +101,7 @@ sumo/
 ├── web/                      # Next.js
 │   ├── src/app/page.tsx            # pantalla Demo
 │   ├── src/app/api/demo/start/route.ts
-└── README.md                 # "No partner integrations"
+└── README.md                 # declara la integración con Unichain
 ```
 
 Monorepo pnpm: el deploy escribe las direcciones en `contracts/deployments/<chainId>.json` y `abi:sync` genera `bots/src/generated/` (ABIs tipados y direcciones). La web importa del paquete `bots` tanto esos artefactos como el runner, así que hay una sola copia.

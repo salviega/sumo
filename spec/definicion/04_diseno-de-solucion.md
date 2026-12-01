@@ -201,7 +201,7 @@ Las pantallas de Mercados, Liquidez, Mi posición y Crear mercado (con direcció
 
 **Tomadas:**
 
-- Sin partners; README con "No partner integrations".
+- Integración de partner: Unichain (desde el 1 dic); ningún otro partner.
 - Demo en Unichain Sepolia (red de despliegue, no integración).
 - El hook es dueño de toda la liquidez del par; el LP tiene shares del par, no posiciones por pool.
 - Fee por tiempo, con parámetros fijos por mercado.

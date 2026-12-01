@@ -130,17 +130,15 @@ Palabras de lo que hace el usuario, no de cómo funciona el hook. La interfaz es
 
 **Botones con verbo y objeto,** nunca "Continue" o "Confirm":
 
-| Momento            | Botón                         |
-| ------------------ | ----------------------------- |
-| Primera aprobación | Allow SUMO to use your USDC   |
-| Depositar          | Deposit 2,000.00 USDC         |
-| Comprar            | Buy 100.00 YES for 70.00 USDC |
-| Vender             | Sell 100.00 NO for 29.10 USDC |
-| Retirar            | Withdraw 1,923.00 USDC        |
-| Crear mercado      | Create YES/NO pools           |
-| Simulador          | Run "YES to 0.95"             |
+| Momento               | Botón             |
+| --------------------- | ----------------- |
+| Crear la pregunta     | Create question   |
+| Arrancar los bots     | Start demo        |
+| Repetir con otra pregunta | New question  |
 
-**Errores: qué pasó y qué hacer.** "This market closed on Dec 10 at 18:00. You can still withdraw your position." No "Transaction failed". Sin signos de exclamación, sin tono de celebración: es dinero.
+En el feed, cada trade se escribe con verbo y montos, en los dos pares: "Bot bought 300.00 YES for 171.20 USDC · SUMO" / "· Plain". El arbitrajista: "Arbitrage took 38.40 USDC from plain LPs" o "No gap to arbitrage · SUMO".
+
+**Errores: qué pasó y qué hacer.** "This question closed at 18:15. Create a new question to run the demo again." No "Transaction failed". Sin signos de exclamación, sin tono de celebración: es dinero.
 
 ---
 
@@ -151,22 +149,19 @@ Palabras de lo que hace el usuario, no de cómo funciona el hook. La interfaz es
 | Objeto      | Estados que la interfaz dibuja                                                                                                                                                         |
 | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Mercado     | Active · Closing soon (fee subiendo, con el % actual) · Closed · Resolved (con el resultado)                                                                                           |
-| Posición    | Sin posición · Activa (valor, fees, vs plain LP) · Mercado cerrado: solo retiro                                                                                                        |
+| Demo        | Sin pregunta · pregunta creada, lista para Start · bots corriendo (en qué paso) · terminada (resultado) · ya corrida (crear otra pregunta)                                               |
+| Par         | SUMO y Normal: suma = 1.00 · suma desviada (solo Normal, con la brecha en número) · arbitrada                                                                                          |
 | Transacción | Esperando la firma · enviada, sin confirmar · confirmada (con enlace al explorador) · revertida (con el motivo en palabras)                                                            |
 | Datos       | Cargando (skeleton, nunca spinner a pantalla completa) · vacío (qué es esto y cómo se empieza) · error de red (qué no se pudo leer, reintentar) · desactualizado (hace cuánto se leyó) |
-| Wallet      | Sin conectar (la app se explica igual, con mercados visibles) · red equivocada (cambiar a Unichain Sepolia) · sin USDC (enlace al mint de prueba) · sin aprobación                     |
+| Wallet      | Sin conectar (la pantalla se explica igual y muestra la última pregunta) · red equivocada (cambiar a Anvil o Unichain Sepolia) · sin ETH para gas (enlace al faucet)                   |
 
-**El momento de la firma es el pico de cada flujo.** Antes de cada firma, sin scroll y sin jerga, se ve:
+**El momento de la firma es el pico del flujo.** En la demo hay una sola firma. Antes de ella, sin scroll y sin jerga, se ve:
 
-| Firma            | Qué se mueve         | Qué va a pasar                                                                                             | Qué no pasa                                 | Qué se puede deshacer                                |
-| ---------------- | -------------------- | ---------------------------------------------------------------------------------------------------------- | ------------------------------------------- | ---------------------------------------------------- |
-| Aprobar USDC     | Nada                 | SUMO puede tomar tu USDC solo cuando depositas o compras                                                   | SUMO no puede mover más de lo que apruebas  | Revocable en cualquier momento                       |
-| Depositar        | Tu USDC              | Recibes shares del par; SUMO reparte tu USDC entre YES y NO y los mantiene en equilibrio                   | No eliges precios ni pools                  | Retirar cuando quieras (lo que valga en ese momento) |
-| Comprar / vender | Tu USDC o tus tokens | Recibes los tokens a este precio o mejor, pagando la fee de ahora; el otro lado se reajusta en la misma tx | No pagas más que el máximo que fijaste      | **Irreversible** una vez confirmada                  |
-| Retirar          | Tus shares           | Recibes USDC y, si sobran, tokens YES o NO                                                                 | —                                           | **Irreversible**                                     |
-| Crear mercado    | Nada; paga gas       | Se crean los dos pools con estos parámetros de fee                                                         | Los parámetros no se pueden cambiar después | **No**                                               |
+| Firma           | Qué se mueve   | Qué va a pasar                                                                                                         | Qué no pasa                                          | Qué se puede deshacer |
+| --------------- | -------------- | ---------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- | --------------------- |
+| Create question | Nada; paga gas | Se crea la pregunta, un par SUMO y un par normal, cada uno con 2,000 USDC de prueba, a 0.50, con esta curva de fee      | No se usa tu USDC; los parámetros no cambian después | **No**                |
 
-"Irreversible" se escribe con esa palabra. Que la fee sube cerca de la resolución aparece **en la cotización**, no en un tooltip.
+**Start demo** no pide firma, y lo dice: "Bots will trade on both pairs from their own test wallets." Que la fee sube cerca del cierre se ve en la curva del panel SUMO, no en un tooltip.
 
 **Lo técnico está a un clic, nunca por defecto.** `poolId`, dirección del hook, `sqrtPriceX96`, `marketContract` y hash de transacción van detrás de "Details".
 
@@ -178,7 +173,7 @@ Palabras de lo que hace el usuario, no de cómo funciona el hook. La interfaz es
 
 ## 8. SEO
 
-**Qué se busca.** En un hackathon, lo que más importa es la **vista previa del enlace**: jueces y mentores de UHI ven SUMO primero como una tarjeta en X, Discord o Telegram. Después, que "uniswap v4 hook prediction market", "prediction market liquidity" o "outcome token AMM" lleven a la web, y que cada mercado tenga su propia página indexable.
+**Qué se busca.** En un hackathon, lo que más importa es la **vista previa del enlace**: jueces y mentores de UHI ven SUMO primero como una tarjeta en X, Discord o Telegram. Después, que "uniswap v4 hook prediction market", "prediction market liquidity" o "outcome token AMM" lleven a la web.
 
 **Una sola fuente.** `web/src/lib/site.ts` tiene el nombre, el título, la descripción, las palabras clave y la imagen OG. `metadata.tsx`, `manifest.ts`, `robots.ts` y `sitemap.ts` leen de ahí; ningún texto de SEO se escribe en dos lugares.
 
@@ -190,26 +185,22 @@ Palabras de lo que hace el usuario, no de cómo funciona el hook. La interfaz es
 | Canonical            | `metadata.tsx`                         | `alternates.canonical` en cada página                                                                                                                                                                                                             |
 | Íconos y PWA         | `metadata.tsx` + `manifest.ts`         | Favicon SVG e ICO, apple-touch 180, manifest con íconos 192/512 y maskable                                                                                                                                                                        |
 | robots.txt           | `robots.ts`                            | Todo rastreable, con el sitemap                                                                                                                                                                                                                   |
-| sitemap.xml          | `sitemap.ts`                           | `/` y las páginas de mercado                                                                                                                                                                                                                      |
+| sitemap.xml          | `sitemap.ts`                           | Solo `/`                                                                                                                                                                                                                                          |
 
 Palabras clave: Uniswap v4, hook, prediction markets, outcome tokens, liquidity, rebalancing, dynamic fees, Unichain. (Unichain describe la red, no una integración; ver 03.)
 
 **Qué se indexa y qué no:**
 
-| Ruta                   | Indexable      | Por qué                                                                                                                                                    |
-| ---------------------- | -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/` (Mercados)         | Sí             | La portada                                                                                                                                                 |
-| `/markets/[id]`        | Sí             | Contenido propio: la pregunta y el precio del par. `generateMetadata` arma el título con la pregunta y la descripción con "YES 0.70 · NO 0.30 · fee 0.30%" |
-| `/simulator`           | Sí             | Explica el problema del 01 con números; es lo que más se comparte                                                                                          |
-| `/position`, `/create` | No (`noindex`) | Dependen de la wallet conectada: vacías para un buscador                                                                                                   |
+| Ruta              | Indexable | Por qué                                                                                       |
+| ----------------- | --------- | --------------------------------------------------------------------------------------------- |
+| `/` (Demo)        | Sí        | La única página. Sin wallet conectada explica qué es SUMO y muestra la última comparación.    |
+| `/api/demo/start` | No        | Es una ruta de API (POST); no se enlaza ni aparece en el sitemap.                              |
 
-Las páginas de wallet llevan `noindex` en la etiqueta meta, no `Disallow` en `robots.txt`: un buscador que no puede pedir la página tampoco lee el `noindex`.
+**Rendimiento, que también es SEO:** fuentes con `next/font` (sin salto de diseño), portada renderizada en el servidor con un texto que explica SUMO sin depender de la cadena, y `tabular-nums` para que los números no muevan el diseño al actualizarse.
 
-**Rendimiento, que también es SEO:** fuentes con `next/font` (sin salto de diseño), portada renderizada en el servidor con los mercados ya leídos de la cadena para que el HTML tenga contenido, y `tabular-nums` para que los números no muevan el diseño al actualizarse.
+**Cómo se verifica** (al cerrar la fase de testnet + Vercel del 08):
 
-**Cómo se verifica** (al cerrar la fase de la web del 08):
-
-- Lighthouse, categoría SEO: 100 en `/` y en una página de mercado.
+- Lighthouse, categoría SEO: 100 en `/`.
 - `view-source` de `/`: `<title>`, `<meta name="description">`, `og:image` absoluto y el JSON-LD presentes en el HTML inicial.
 - Vista previa real: pegar la URL en X, Discord y WhatsApp, y comprobarla en un validador de Open Graph.
 - Rich Results Test de Google sobre el JSON-LD: sin errores.
@@ -228,7 +219,7 @@ Las páginas de wallet llevan `noindex` en la etiqueta meta, no `Disallow` en `r
 | Metadata, manifest, robots, sitemap         | `web/src/app/`                       |
 | Referencia visual original                  | Pitch deck y `video/sumo-video.html` |
 
-La fase de la web del 08 arma la app alrededor de estos archivos: `layout.tsx` exporta `metadata` y `viewport`, carga Space Grotesk, Inter y JetBrains Mono con `next/font`, importa `globals.css` y dibuja `<JsonLd />`.
+La Fase 3 del 08 arma la app alrededor de estos archivos: `layout.tsx` exporta `metadata` y `viewport`, carga Space Grotesk, Inter y JetBrains Mono con `next/font`, importa `globals.css` y dibuja `<JsonLd />`.
 
 ---
 
@@ -236,5 +227,4 @@ La fase de la web del 08 arma la app alrededor de estos archivos: `layout.tsx` e
 
 - **Símbolo.** Dibujar el círculo partido (§2) y exportar `logo`, `mark`, favicon e íconos. Hasta entonces, wordmark solo.
 - **Dominio.** Producción en Vercel; confirmar el subdominio libre (`sumo.vercel.app` probablemente está tomado). Lección de proyectos anteriores: `canonical` y `og:image` deben apuntar a la URL de producción, no a un alias de preview protegido con login; si no, las tarjetas no se muestran. `site.ts` cae a la URL de producción de Vercel si falta `NEXT_PUBLIC_SITE_URL`.
-- **OG por mercado.** Imagen generada por página de mercado (pregunta y par YES/NO) con `ImageResponse`. Mejora la vista previa; no es necesaria para la demo.
-- **Dirección visual de las pantallas.** El kit fija color, tipo y voz; la composición de las pantallas del 04 se decide al empezar la fase de la web. El mock existente es el punto de partida.
+- **Dirección visual de la pantalla Demo.** El kit fija color, tipo y voz; la composición (dos paneles SUMO | Normal lado a lado, feed debajo) se decide al empezar la Fase 3 del 08. El mock existente es el punto de partida.

@@ -7,7 +7,8 @@ resolution approaches.
 
 Built for the **UHI Hookathon** (Uniswap Hook Incubator, cohort UHI 11).
 
-**No partner integrations.**
+**Partner integration: Unichain.** The hook and the live demo run on Unichain
+Sepolia, against Uniswap's canonical v4 PoolManager there.
 
 **Status:** Phase 4, deploy to Unichain Sepolia and Vercel (see the [work plan](./spec/definicion/08_plan-de-trabajo.md)).
 
@@ -61,8 +62,8 @@ script runs from a terminal with `pnpm demo:bots`.
 
 ## Deployed on Unichain Sepolia (chain 1301)
 
-Against Uniswap's canonical v4 PoolManager. Unichain is only the deployment
-network, not a partner integration. All contracts are verified on Sourcify.
+Against Uniswap's canonical v4 PoolManager. All contracts are verified on
+Sourcify.
 
 | Contract | Address |
 | --- | --- |

@@ -23,7 +23,7 @@
 2. **Nada se tacha sin el comando de verificación corrido y en verde.** "Compila" no es verificación.
 3. **Nada va a testnet sin haber corrido completo en Anvil.** La Fase 3 es la compuerta de la Fase 4.
 4. **Repo público con commits pequeños desde la primera hora.** El jurado exige código original escrito durante el Hookathon; el historial es la prueba.
-5. **README siempre dice "No partner integrations"** y cómo correr los tests; se actualiza al cerrar cada fase.
+5. **README siempre declara la integración con Unichain** y cómo correr los tests; se actualiza al cerrar cada fase.
    El detalle operativo —qué se corre antes de cada commit y en qué orden— vive en el [`AGENTS.md`](../../AGENTS.md) del repositorio; el registro de cada cambio, en el [`CHANGELOG.md`](../../CHANGELOG.md).
 
 ### Calendario
@@ -52,7 +52,7 @@ Horas en Bogotá (UTC−5).
 - `MockUSDC`, `OutcomeToken`, `IBinaryMarket`, `MockBinaryMarket` (`split`, `merge`, `resolve`), todos con 6 decimales, con tests.
 - `web/` con Next.js, Tailwind y los tokens del 07 (`globals.css`, fuentes); wagmi con las cadenas Anvil (31337) y Unichain Sepolia.
 - `bots/` con TypeScript, viem y tsx; CLI vacía.
-- `AGENTS.md`, `CHANGELOG.md`, README con "No partner integrations".
+- `AGENTS.md`, `CHANGELOG.md`, README (al inicio con "No partner integrations"; desde el 1 dic declara Unichain).
 - CI de GitHub Actions en PR: `forge fmt --check`, `forge build`, `forge test`, `pnpm lint`, `pnpm build`.
   **Verificación:** `pnpm test` verde con los tests del mock (split de 100 USDC → 100 YES + 100 NO; merge inverso); CI verde en el primer PR; el repo se ve público desde una ventana de incógnito.
 
@@ -129,7 +129,7 @@ Horas en Bogotá (UTC−5).
 
 **Objetivo:** cumplir todos los requisitos del 03 y enviar.
 
-- README final: qué es, diagrama del 05, cómo correr tests y `pnpm demo:local`, direcciones desplegadas, enlace a la web y al video, "No partner integrations".
+- README final: qué es, diagrama del 05, cómo correr tests y `pnpm demo:local`, direcciones desplegadas, enlace a la web y al video, y la integración de partner (Unichain).
 - Video: los 2:50 existentes + una toma de la demo real (Create question → Start → comparación), con voz propia (total ≤ 5 min).
 - Revisar rama correcta y repo público; cerrar `spec/feedback/`.
 - Enviar el formulario del Hookathon.
@@ -152,7 +152,7 @@ Se corta desde atrás, en este orden:
 - La solvencia del LP y el bloqueo de liquidez directa (05 §5).
 - La comparación real SUMO vs par normal (`Comparison.t.sol` y los bots): es la prueba del impacto.
 - Probar en local antes que en testnet.
-- README con "No partner integrations", repo público y video ≤ 5 min sin voz de IA (descalifican si faltan).
+- README que declara la integración de partner (Unichain), repo público y video ≤ 5 min sin voz de IA (descalifican si faltan).
 
 ---
 

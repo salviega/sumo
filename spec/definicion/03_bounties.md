@@ -7,7 +7,7 @@
 
 ## Marco
 
-SUMO se presenta **solo al premio principal del UHI Hookathon** (Uniswap Hook Incubator, cohorte UHI 11, Atrium Academy). **No persigue bounties de partners.** El README lo declara con la frase exacta: **"No partner integrations"**.
+SUMO se presenta **solo al premio principal del UHI Hookathon** (Uniswap Hook Incubator, cohorte UHI 11, Atrium Academy). **No persigue bounties de partners.** Al inicio el README decía **"No partner integrations"**; desde el 1 de diciembre declara la integración con **Unichain**, donde corren el hook y la demo.
 
 Todo el producto del [02](./02_solucion.md) cae sobre ese único premio:
 
@@ -16,7 +16,7 @@ Todo el producto del [02](./02_solucion.md) cae sobre ese único premio:
 | Rebalanceo de YES y NO como par (hook v4)      | **UHI Hookathon — Premio principal**                  |
 | Inventario con split/merge dentro del hook     | **UHI Hookathon — Premio principal**                  |
 | Fees dinámicas según el tiempo a la resolución | **UHI Hookathon — Premio principal**                  |
-| Demo de pools en Unichain Sepolia              | Red de despliegue, **no se reclama como integración** |
+| Demo de pools en Unichain Sepolia              | **Integración de partner: Unichain** (desde el 1 dic)  |
 
 **Bolsa total a la que se aplica:** _pendiente: confirmar el monto del premio principal en la página del Hookathon._
 
@@ -64,7 +64,7 @@ _Pendiente: decidir entre los dos diseños del rebalanceo: (a) el hook es dueño
 
 **Yellow:** los trades pasarían por canales de estado fuera de la cadena y no por el hook. Eso rompe la pieza central de SUMO, que es rebalancear dentro del swap.
 
-**Unichain como integración:** las pools de la demo corren en **Unichain Sepolia**, porque es una red barata y rápida con Uniswap v4 desplegado. Se usa solo como red de despliegue. No se reclama como integración de partner y el README no la lista como tal.
+**Unichain como integración:** _cambio del 1 de diciembre_. El hook y la demo en vivo corren en **Unichain Sepolia**, contra el `PoolManager` oficial de Uniswap, así que el README declara a Unichain como integración de partner. El resto de partners sigue descartado.
 
 ---
 
@@ -72,7 +72,7 @@ _Pendiente: decidir entre los dos diseños del rebalanceo: (a) el hook es dueño
 
 - Repo público con historial de commits durante el Hookathon (código nuevo y original).
 - Entrega en la rama correcta.
-- README con "No partner integrations" y las instrucciones para correr los tests y la demo.
+- README que declara la integración con **Unichain** y las instrucciones para correr los tests y la demo.
 - Video de máximo 5 minutos con la voz de Santiago (ya existe uno de 2:50).
 - Tests en Foundry que cubran el rebalanceo, el split/merge y la curva de fees.
 - Demo con las pools desplegadas en Unichain Sepolia.

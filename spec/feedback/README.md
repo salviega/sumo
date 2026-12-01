@@ -37,7 +37,7 @@ No es una queja unilateral: cada archivo abre con lo que funcionó bien.
    reportó aguas arriba (issue, PR, formulario del sponsor).
 3. **La severidad no se infla.** Una diferencia que no costó nada es una
    nota, no un hallazgo.
-4. **Al cerrar cada fase del [07](../definicion/07_plan-de-trabajo.md)**, se
+4. **Al cerrar cada fase del [08](../definicion/08_plan-de-trabajo.md)**, se
    revisa si algo de esa fase merece una entrada aquí.
 5. **Antes de enviar el proyecto,** cada archivo cierra con qué se reportó
    aguas arriba y qué quedó solo documentado aquí.

@@ -1,10 +1,5 @@
 # 03 — Bounties
 
-> **Opcional.** Bórralo (y renumera 04→03, 05→04, …) si el hackathon no tiene
-> premios separados por sponsor/track. Si los tiene, este documento es lo que
-> evita construir "tres integraciones pegadas al demo" en vez de un solo
-> producto que naturalmente los cumple a todos.
->
 > **Alcance de este documento:** a qué premios se presenta el proyecto, qué exige cada uno y qué obliga eso a construir. **No define diseño ni stack**, pero condiciona a los dos.
 > **Depende de:** [02 — Solución](./02_solucion.md)
 
@@ -12,79 +7,81 @@
 
 ## Marco
 
-<!-- La idea central: mapea cada bounty a una PIEZA del producto que ya
-     ibas a construir por el 02, no a una feature añadida para el premio. Si
-     no puedes llenar esta tabla sin inventar una pieza nueva, probablemente
-     estás persiguiendo un premio que no encaja — dilo explícitamente en vez
-     de forzarlo (ver la sección "Track descartado" abajo). -->
+SUMO se presenta **solo al premio principal del UHI Hookathon** (Uniswap Hook Incubator, cohorte UHI 11, Atrium Academy). **No persigue bounties de partners.** El README lo declara con la frase exacta: **"No partner integrations"**.
 
-El proyecto se presenta a **[N] bounties**, y caen sobre piezas concretas del
-producto ya descrito en el [02](./02_solucion.md):
+Todo el producto del [02](./02_solucion.md) cae sobre ese único premio:
 
-| Pieza del [02](./02_solucion.md) | Bounty |
-| --------------------------------- | ------ |
-| _Pieza 1_                         | **Sponsor A — Track** |
-| _Pieza 2_                         | **Sponsor B — Track** |
+| Pieza del [02](./02_solucion.md)               | Bounty                                                |
+| ---------------------------------------------- | ----------------------------------------------------- |
+| Rebalanceo de YES y NO como par (hook v4)      | **UHI Hookathon — Premio principal**                  |
+| Inventario con split/merge dentro del hook     | **UHI Hookathon — Premio principal**                  |
+| Fees dinámicas según el tiempo a la resolución | **UHI Hookathon — Premio principal**                  |
+| Demo de pools en Unichain Sepolia              | Red de despliegue, **no se reclama como integración** |
 
-**Bolsa total a la que se aplica:** _$X_.
+**Bolsa total a la que se aplica:** _pendiente: confirmar el monto del premio principal en la página del Hookathon._
 
 ---
 
-## 1. [Sponsor] — [Nombre del track]
+## 1. Uniswap Hook Incubator — UHI Hookathon (cohorte UHI 11)
 
-<!-- Repite esta subsección por cada bounty. El orden importa: pon primero el
-     que más define el producto, no el de mayor premio. -->
+**Premio:** _pendiente: confirmar monto y desglose por lugar._
 
-**Premio:** _$X_ · _desglose por lugar si lo hay_.
+**Qué es UHI.** El Uniswap Hook Incubator es el programa de Atrium Academy para construir hooks sobre Uniswap v4. Un hook es un contrato que se engancha al ciclo de vida de un pool (antes y después de swaps y de cambios de liquidez) para cambiar su comportamiento.
 
-**Qué es [sponsor].** _Una o dos frases de contexto — qué hace la empresa, qué
-producto/protocolo es el que estás usando._
-
-**Qué pide el track.** _Copia o parafrasea los requisitos reales de la página
-del hackathon. No los adivines — si algo no está claro, anótalo como pregunta
-abierta en vez de asumir._
+**Qué pide el track.** Construir un hook de Uniswap v4 nuevo y original, y presentarlo con repo, video y demo.
 
 **Requisitos de calificación:**
 
-- _Requisito 1._
-- _Requisito 2._
+- Repo público, con la entrega en la rama correcta.
+- Video de máximo 5 minutos, sin voz generada por IA.
+- Tests o frontend que demuestren el funcionamiento.
+- README con las integraciones de partners, o la frase "No partner integrations".
+- Código nuevo y original, escrito durante el Hookathon.
+  **Criterios del jurado:**
+
+| Criterio        | Peso |
+| --------------- | ---- |
+| Idea original   | 30%  |
+| Ejecución única | 25%  |
+| Impacto         | 20%  |
+| Funcionalidad   | 15%  |
+| Pitch           | 10%  |
 
 **Recursos:**
 
-- _Enlace a la documentación oficial._
-- _Enlace al SDK/repo._
+- Documentación de Uniswap v4 y hooks: https://docs.uniswap.org/contracts/v4/overview
+- Repo de v4-core: https://github.com/Uniswap/v4-core
+- Repo de v4-periphery: https://github.com/Uniswap/v4-periphery
+  **Qué significa para SUMO.** El hook _es_ el producto del 02: el rebalanceo del par YES/NO, el split/merge y la curva de fees viven en el hook. Los criterios favorecen esto directamente. _Idea original_ y _ejecución única_ (55%) premian tratar los outcome tokens como un par que suma 1, algo que un pool normal no hace. _Funcionalidad_ (15%) exige que el rebalanceo funcione de verdad en tests y en la demo, no solo en el mock.
 
-**Qué significa para [proyecto].** _Conecta explícitamente con una frase o
-pieza del 02 — este es el párrafo que demuestra que no es un premio
-perseguido de último momento, sino algo que ya ibas a construir._
-
-_Pendiente: lo que aún no has decidido de esta integración._
+_Pendiente: decidir entre los dos diseños del rebalanceo: (a) el hook es dueño de la liquidez y en `afterSwap` mueve el otro pool a 1 − p; (b) curva propia con `BeforeSwapDelta`._
 
 ---
 
-## Track descartado (si aplica)
+## Track descartado
 
-<!-- Cuando investigas un track y decides NO perseguirlo, dilo aquí con el
-     motivo — es tan valioso como los que sí persigues, porque evita que
-     alguien (tú en tres días, o un compañero de equipo) vuelva a
-     considerarlo sin conocer el motivo por el que se descartó. -->
+**Partners del Hookathon (en general):** decisión del 21 de noviembre. Perseguirlos obligaría a pegar integraciones que el 02 no necesita y dispersaría el tiempo antes de la entrega.
 
-**[Sponsor] — [Track]:** _por qué no encaja sin forzar el producto._
+**Yellow:** los trades pasarían por canales de estado fuera de la cadena y no por el hook. Eso rompe la pieza central de SUMO, que es rebalancear dentro del swap.
+
+**Unichain como integración:** las pools de la demo corren en **Unichain Sepolia**, porque es una red barata y rápida con Uniswap v4 desplegado. Se usa solo como red de despliegue. No se reclama como integración de partner y el README no la lista como tal.
 
 ---
 
 ## Requisitos que atraviesan todos
 
-<!-- La lista de cosas que, si fallan, descalifican sin importar qué tan
-     bueno esté el producto — historial de commits, código abierto, demo en
-     vivo, etc. Reúnelos aquí una sola vez en vez de repetirlos en cada
-     sección de arriba. -->
-
-- _Requisito transversal 1._
-- _Requisito transversal 2._
+- Repo público con historial de commits durante el Hookathon (código nuevo y original).
+- Entrega en la rama correcta.
+- README con "No partner integrations" y las instrucciones para correr los tests y la demo.
+- Video de máximo 5 minutos con la voz de Santiago (ya existe uno de 2:50).
+- Tests en Foundry que cubran el rebalanceo, el split/merge y la curva de fees.
+- Demo con las pools desplegadas en Unichain Sepolia.
+- Fechas (PT, 11:59 pm): Progress Update 2 el lunes 30 de noviembre; **entrega final el jueves 3 de diciembre**; Demo Day el viernes 11 de diciembre.
 
 ---
 
 ## Pendientes
 
-- _Decisiones de esta pieza que aún no se han tomado._
+- Confirmar el monto y el desglose del premio principal.
+- Elegir el diseño del rebalanceo (afterSwap + liquidez del hook, o curva propia).
+- Confirmar que el contrato de mercado usado en la demo (Seer u otro con split/merge) está desplegado en Unichain Sepolia o se despliega un mock.

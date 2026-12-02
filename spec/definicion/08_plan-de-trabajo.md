@@ -134,7 +134,7 @@ Horas en Bogotá (UTC−5).
 **Objetivo:** cumplir todos los requisitos del 03 y enviar.
 
 - README final: qué es, diagrama del 05, cómo correr tests y `pnpm demo:local`, direcciones desplegadas, enlace a la web y al video, y la integración de partner (Unichain).
-- Video: los 2:50 existentes + una toma de la demo real (Create question → Start → comparación), con voz propia (total ≤ 5 min).
+- ~~Video: los 2:50 existentes + una toma de la demo real (Create question → Start → comparación), con voz propia (total ≤ 5 min).~~ Publicado: https://www.youtube.com/watch?v=pbfgz8NjhDM (4:54).
 - Revisar rama correcta y repo público; cerrar `spec/feedback/`.
 - Enviar el formulario del Hookathon.
   **Verificación:** checklist del 03 "Requisitos que atraviesan todos" marcado punto por punto; formulario enviado con confirmación antes de las 6:00 pm Bogotá del jueves.

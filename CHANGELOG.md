@@ -86,6 +86,10 @@ Evidence conventions:
 
 ### Fixed
 
+- CI passes again: the web `typecheck` script runs `next typegen` before
+  `tsc`, so Next's global route types (`LayoutProps`) exist when CI
+  type-checks before building. It had failed with `TS2304: Cannot find name
+  'LayoutProps'` on every recent pull request.
 - The demo page stays within RPC limits: reads go to a dedicated RPC
   (`NEXT_PUBLIC_RPC_URL`, batched), and the trade feed locates the run with a
   binary search on the hook's `swapCount` instead of scanning logs by age,

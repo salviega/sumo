@@ -12,7 +12,7 @@ Built for the **UHI Hookathon** (Uniswap Hook Incubator, cohort UHI 11).
 | | |
 | --- | --- |
 | **Demo video** | _link coming with the submission_ (4:54, pitch + live demo) |
-| **Live demo** | https://sumo-five-kappa.vercel.app (Unichain Sepolia) |
+| **Live demo** | https://sumo-hook.vercel.app (Unichain Sepolia) |
 | **Hook** | [`0xcbeDd3497040edB3b688BF781f07128269502AC0`](https://unichain-sepolia.blockscout.com/address/0xcbeDd3497040edB3b688BF781f07128269502AC0) on Unichain Sepolia |
 | **Partner integration** | **Unichain** ([details](#partner-integrations)) |
 | **Hook code** | [`contracts/src/SumoHook.sol`](./contracts/src/SumoHook.sol) |
@@ -100,7 +100,7 @@ pool.
 
 ## Live demo
 
-https://sumo-five-kappa.vercel.app runs on Unichain Sepolia.
+https://sumo-hook.vercel.app runs on Unichain Sepolia.
 
 1. Connect a wallet and create a question. That one signature deploys a test
    market, a SUMO pair and a plain v4 pair, each funded with 2,000 test USDC.

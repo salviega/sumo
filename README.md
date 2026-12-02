@@ -11,7 +11,7 @@ Built for the **UHI Hookathon** (Uniswap Hook Incubator, cohort UHI 11).
 
 | | |
 | --- | --- |
-| **Demo video** | _link coming with the submission_ (4:54, pitch + live demo) |
+| **Demo video** | [youtube.com/watch?v=pbfgz8NjhDM](https://www.youtube.com/watch?v=pbfgz8NjhDM) (4:54, pitch + live demo) |
 | **Live demo** | https://sumo-hook.vercel.app (Unichain Sepolia) |
 | **Hook** | [`0xcbeDd3497040edB3b688BF781f07128269502AC0`](https://unichain-sepolia.blockscout.com/address/0xcbeDd3497040edB3b688BF781f07128269502AC0) on Unichain Sepolia |
 | **Partner integration** | **Unichain** ([details](#partner-integrations)) |
